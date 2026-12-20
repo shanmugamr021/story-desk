@@ -392,3 +392,20 @@ textarea.cell { color: var(--text) }
 .thememenu button:hover { background: var(--hover) } .thememenu button.on { background: var(--soft) }
 .thememenu small { color: var(--muted); display: block; font-size: 12px }
 .swatch { width: 26px; height: 26px; border-radius: 8px; flex: none; border: 1px solid rgba(0,0,0,.12); background: linear-gradient(135deg, var(--a) 0 50%, var(--b) 50% 100%) }
+/* Books */
+.books { max-width: 1000px; margin: 0 auto; padding: 12px 18px }
+.row.between { justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px }
+.figs { display: flex; gap: 10px }
+.fig { background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 10px; padding: 8px 14px; display: grid; box-shadow: var(--shadow-sm) }
+.fig b { font: 700 24px var(--sans) } .fig span { color: var(--muted); font-size: 12.5px }
+.books .chips { margin: 10px 0 }
+.books .row.tight input { flex: 1 }
+.booklist { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 8px }
+.booklist li { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow-sm); overflow: hidden; transition: transform .15s var(--ease), box-shadow .2s }
+.booklist li:hover { transform: translateY(-1px); box-shadow: var(--shadow) }
+.bookrow { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; padding: 10px 14px; background: none; border: 0; color: var(--text); text-align: left; cursor: pointer; font: 15px var(--sans) }
+.bk-main { display: grid; gap: 2px } .bk-main small { font-size: 12.5px }
+.bk-status { font: 700 11px var(--sans); text-transform: uppercase; letter-spacing: .05em; padding: 3px 8px; border-radius: 6px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap }
+.bk-status.s-reading { background: var(--accent); color: var(--on-accent); border-color: var(--accent) }
+.bk-status.s-finished { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, transparent) }
+.bk-bar { height: 4px; background: var(--panel2) } .bk-bar i { display: block; height: 100%; background: var(--accent) }

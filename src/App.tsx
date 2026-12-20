@@ -5,7 +5,7 @@ import { configured, translatorUrl } from './config'
 import { signIn, signOutNow, watchUser } from './data'
 import { Library } from './Library'
 import { StoryPage } from './StoryPage'
-import { CharactersPage } from './Extras'
+import { BooksPage, CharactersPage } from './Extras'
 import { claudeLinked, onLinkChange, openedByTranslator } from './claudeLink'
 
 /** #/ is the library, #/s/<story> a story, #/s/<story>/<part> a part of it, #/s/<story>/<part>/<scene> a scene in a chapter. */
@@ -15,7 +15,7 @@ function useRoute() {
   const m = h.match(/^#\/s\/([^/]+)(?:\/([^/]+))?(?:\/([^/]+))?/)
   const d = (x?: string) => x ? decodeURIComponent(x) : undefined
   const c = h.match(/^#\/characters(?:\/([^/]+))?/)
-  return m ? { story: d(m[1]), part: d(m[2]), scene: d(m[3]), chars: false } : { story: d(c?.[1]), part: undefined, scene: undefined, chars: !!c }
+  return m ? { story: d(m[1]), part: d(m[2]), scene: d(m[3]), chars: false, books: false } : { story: d(c?.[1]), part: undefined, scene: undefined, chars: !!c, books: h.startsWith('#/books') }
 }
 export const go = (story?: string, part?: string) => { location.hash = story ? `#/s/${encodeURIComponent(story)}${part ? '/' + encodeURIComponent(part) : ''}` : '#/' }
 
@@ -38,7 +38,7 @@ export function App() {
   )
   return (
     <Shell user={user}>
-      {r.chars ? <CharactersPage key={r.story ?? ''} storyId={r.story} /> : r.story ? <StoryPage id={r.story} partId={r.part} sceneId={r.scene} /> : <Library />}
+      {r.books ? <BooksPage /> : r.chars ? <CharactersPage key={r.story ?? ''} storyId={r.story} /> : r.story ? <StoryPage id={r.story} partId={r.part} sceneId={r.scene} /> : <Library />}
     </Shell>
   )
 }
@@ -50,6 +50,7 @@ function Shell({ user, children }: { user?: User; children: React.ReactNode }) {
         <a href="#/" className="brand"><span className="logo" aria-hidden>✒</span> Story Desk</a>
         {user && <a href="#/" className="toplink">My stories</a>}
         {user && <a href="#/characters" className="toplink">Characters</a>}
+        {user && <a href="#/books" className="toplink">Books</a>}
         {user && !openedByTranslator() && <a href={translatorUrl} className="toplink" target="_blank" rel="noopener">Claude translator ↗</a>}
         <ClaudeBadge />
         <ThemeToggle />

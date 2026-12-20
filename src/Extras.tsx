@@ -3,7 +3,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { ArtPanel } from './Art'
 import { listStories, type Part, type Story } from './data'
 import { msg } from './Library'
+import { isTamil } from './util'
 import {
+  BOOK_STATUSES, deleteBook, listBooks, saveBook, type Book,
   clashes, deleteCharacter, deleteIssue, getPlan, ISSUE_KINDS, listCharacters, listIssues, saveCharacter, saveIssue, savePlan,
   type Character, type Issue, type Plan,
 } from './studio'
@@ -54,7 +56,7 @@ export function IssuesView({ story, parts }: { story: Story; parts: Part[] }) {
   const nOpen = (list ?? []).filter(i => i.status === 'open').length
   return (
     <div className="issues">
-      <h1 className="ptitle2">Issues</h1>
+      <h1 className="ptitle2">Issues and to-do</h1>
       <div className="seg">
         <button className={show === 'open' ? 'on' : ''} onClick={() => setShow('open')}>Open {nOpen}</button>
         <button className={show === 'fixed' ? 'on' : ''} onClick={() => setShow('fixed')}>Fixed {(list?.length ?? 0) - nOpen}</button>
@@ -161,6 +163,74 @@ export function CharactersPage({ storyId }: { storyId?: string }) {
         </div>
       )}
       {art && <ArtPanel target={{ kind: 'character', character: art }} onClose={() => { setArt(null); load() }} />}
+    </div>
+  )
+}
+
+/** Books: everything you have, are reading, or want to read. Moved here from Life Quest's Trackers. */
+export function BooksPage() {
+  const [list, setList] = useState<Book[] | null>(null)
+  const [status, setStatus] = useState('')
+  const [q, setQ] = useState('')
+  const [edit, setEdit] = useState<(Omit<Book, 'id' | 'at'> & { id?: string }) | null>(null)
+  const [err, setErr] = useState('')
+  const load = () => listBooks().then(setList, e => setErr(msg(e)))
+  useEffect(() => { load() }, [])
+  const all = list ?? []
+  const count = (st: string) => all.filter(b => b.status === st).length
+  const shown = all.filter(b => (!status || b.status === status) && (!q || `${b.title} ${b.author} ${b.tags ?? ''}`.toLowerCase().includes(q.toLowerCase())))
+    .sort((a, b) => (a.status === 'reading' ? -1 : 0) - (b.status === 'reading' ? -1 : 0) || (b.finished ?? b.start ?? '').localeCompare(a.finished ?? a.start ?? '') || a.title.localeCompare(b.title))
+  const save = async () => { if (!edit?.title.trim()) return; try { await saveBook({ ...edit, title: edit.title.trim(), at: Date.now() }); setEdit(null); load() } catch (e) { setErr(msg(e)) } }
+  const stars = (r?: number) => r ? '★'.repeat(Math.round(r)) + '☆'.repeat(5 - Math.round(r)) : ''
+  return (
+    <div className="books wrap">
+      <nav className="crumbs"><a href="#/">My stories</a> <span>›</span> <span>Books</span></nav>
+      <div className="row between"><h1 className="ptitle2">Books</h1>
+        <div className="figs">{[['in the list', all.length], ['finished', count('finished')], ['reading now', count('reading')]].map(([l, n]) => <div key={l as string} className="fig"><b>{n}</b><span>{l}</span></div>)}</div></div>
+      <div className="chips">
+        <button aria-pressed={!status} onClick={() => setStatus('')}>All {all.length}</button>
+        {BOOK_STATUSES.map(st => <button key={st} aria-pressed={status === st} onClick={() => setStatus(st)}>{st} {count(st)}</button>)}
+      </div>
+      <div className="row tight"><input value={q} onChange={e => setQ(e.target.value)} placeholder="Search books, authors or tags" /><button className="btn primary" onClick={() => setEdit({ title: '', author: '', status: 'to read' })}>Add book</button></div>
+      {err && <p className="error">{err}</p>}
+      {edit && (
+        <div className="card charform">
+          <div className="two">
+            <label>Title<input value={edit.title} onChange={e => setEdit({ ...edit, title: e.target.value })} autoFocus /></label>
+            <label>Author<input value={edit.author} onChange={e => setEdit({ ...edit, author: e.target.value })} /></label>
+          </div>
+          <div className="two">
+            <label>Status<select value={edit.status} onChange={e => setEdit({ ...edit, status: e.target.value, finished: e.target.value === 'finished' && !edit.finished ? new Date().toLocaleDateString('en-CA') : edit.finished })}>{BOOK_STATUSES.map(s => <option key={s}>{s}</option>)}</select></label>
+            <label>Rating (0 to 5)<input type="number" min={0} max={5} step={0.5} value={edit.rating ?? ''} onChange={e => setEdit({ ...edit, rating: e.target.value ? Number(e.target.value) : undefined })} /></label>
+          </div>
+          <div className="two">
+            <label>Started<input type="date" value={edit.start ?? ''} onChange={e => setEdit({ ...edit, start: e.target.value || undefined })} /></label>
+            <label>Finished<input type="date" value={edit.finished ?? ''} onChange={e => setEdit({ ...edit, finished: e.target.value || undefined })} /></label>
+          </div>
+          <div className="two">
+            <label>Pages<input type="number" min={0} value={edit.pages ?? ''} onChange={e => setEdit({ ...edit, pages: e.target.value ? Number(e.target.value) : undefined })} /></label>
+            <label>Pages read<input type="number" min={0} value={edit.progress ?? ''} onChange={e => setEdit({ ...edit, progress: e.target.value ? Number(e.target.value) : undefined })} /></label>
+          </div>
+          <label>Tags<input value={edit.tags ?? ''} onChange={e => setEdit({ ...edit, tags: e.target.value })} /></label>
+          <label>Notes<textarea rows={2} value={edit.notes ?? ''} onChange={e => setEdit({ ...edit, notes: e.target.value })} /></label>
+          <div className="row tight"><button className="btn primary" disabled={!edit.title.trim()} onClick={save}>Save</button><button className="btn ghost" onClick={() => setEdit(null)}>Cancel</button>
+            {edit.id && <button className="link danger" onClick={async () => { if (confirm(`Delete ${edit.title}?`)) { await deleteBook(edit.id!); setEdit(null); load() } }}>Delete</button>}</div>
+        </div>
+      )}
+      {list === null ? <p className="muted">Loading…</p> : !shown.length ? <p className="muted">No books here yet. Load your Life Quest file under Import and backup, or add one.</p> : (
+        <ul className="booklist">
+          {shown.map(b => (
+            <li key={b.id}>
+              <button className="bookrow" onClick={() => setEdit({ ...b })}>
+                <span className="bk-main"><strong lang={isTamil(b.title) ? 'ta' : undefined}>{b.title}</strong>{b.author && <span className="muted"> · {b.author}</span>}
+                  <small className="muted">{[b.finished || b.start, stars(b.rating)].filter(Boolean).join(' · ')}</small></span>
+                <span className={`bk-status s-${b.status.replace(' ', '-')}`}>{b.status}</span>
+              </button>
+              {b.status === 'reading' && b.pages ? <div className="bk-bar"><i style={{ width: `${Math.min(100, Math.round(((b.progress ?? 0) / b.pages) * 100))}%` }} /></div> : null}
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   )
 }

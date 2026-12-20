@@ -39,7 +39,7 @@ export function StoryPage({ id, partId, sceneId }: { id: string; partId?: string
   return (
     <div className="story-page">
       <nav className="crumbs">
-        <button className="btn sidetoggle" title={hideList ? 'Show the chapter list' : 'Hide the chapter list'} aria-label={hideList ? 'Show the chapter list' : 'Hide the chapter list'} onClick={() => { const v = !hideList; setHideList(v); try { localStorage.setItem('sd-hide-list', v ? '1' : '') } catch { /* private mode */ } }}>{hideList ? '›' : '‹'}</button><a href="#/">My stories</a> <span>›</span> <a href={link(id)} lang={isTamil(story.title) ? 'ta' : undefined}>{story.title}</a>{cur && <> <span>›</span> <span>{cur.title}</span></>}{special && <> <span>›</span> <span>{special === '_plan' ? 'Story plan' : 'Issues'}</span></>}
+        <button className="btn sidetoggle" title={hideList ? 'Show the chapter list' : 'Hide the chapter list'} aria-label={hideList ? 'Show the chapter list' : 'Hide the chapter list'} onClick={() => { const v = !hideList; setHideList(v); try { localStorage.setItem('sd-hide-list', v ? '1' : '') } catch { /* private mode */ } }}>{hideList ? '›' : '‹'}</button><a href="#/">My stories</a> <span>›</span> <a href={link(id)} lang={isTamil(story.title) ? 'ta' : undefined}>{story.title}</a>{cur && <> <span>›</span> <span>{cur.title}</span></>}{special && <> <span>›</span> <span>{special === '_plan' ? 'Story plan' : 'Issues and to-do'}</span></>}
         <span className="grow" />{!ai && <button className="btn sm aibtn" onClick={() => toggleAi(true)}>✦ Story Assistant</button>}</nav>
       <div className={`split ${hideList ? 'nolist' : ''}`}>
         <PartList story={story} parts={parts} cur={cur} special={special} sceneId={sceneId} onChange={load} />
@@ -102,7 +102,7 @@ function PartList({ story, parts, cur, special, sceneId, onChange }: { story: St
       <div className="parts-body">
         <a className={`part-link ${!cur && !special ? 'on' : ''}`} href={link(story.id)} onClick={e => { guard(e); setOpen(false) }}>Overview</a>
         <a className={`part-link ${special === '_plan' ? 'on' : ''}`} href={link(story.id, '_plan')} onClick={e => { guard(e); setOpen(false) }}>Story plan</a>
-        <a className={`part-link ${special === '_issues' ? 'on' : ''}`} href={link(story.id, '_issues')} onClick={e => { guard(e); setOpen(false) }}>Issues</a>
+        <a className={`part-link ${special === '_issues' ? 'on' : ''}`} href={link(story.id, '_issues')} onClick={e => { guard(e); setOpen(false) }}>Issues and to-do</a>
         <a className="part-link" href={`#/characters/${enc(story.id)}`} onClick={e => { guard(e); setOpen(false) }}>Characters</a>
         <div className="group">
           <h4>Manuscript <span>{chapters.length}</span></h4>
@@ -146,7 +146,7 @@ function Overview({ story, parts, details, setDetails, onSaved }: { story: Story
       <div className="row">
         {first && <a className="btn primary" href={link(story.id, first.id)}>{chapters.length ? 'Open the manuscript' : 'Open'}</a>}
         <a className="btn" href={link(story.id, '_plan')}>Story plan</a>
-        <a className="btn" href={link(story.id, '_issues')}>Issues</a>
+        <a className="btn" href={link(story.id, '_issues')}>Issues and to-do</a>
         <a className="btn" href={`#/characters/${enc(story.id)}`}>Characters</a>
         <button className="btn" onClick={() => setDetails(!details)} aria-expanded={details}>Edit details</button>
         {live.length > 0 && <><button className="btn" onClick={() => exp('doc')}>Word file</button><button className="btn" onClick={() => exp('txt')}>Text file</button></>}

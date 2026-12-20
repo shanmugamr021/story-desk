@@ -45,7 +45,7 @@ export async function markProposal(sid: string, mid: string, i: number, state: '
 export async function clearChat(sid: string) { for (const d of (await getDocs(chat(sid))).docs) await deleteDoc(d.ref) }
 
 // Issues: things to fix, tied to a chapter, open until marked fixed.
-export const ISSUE_KINDS = ['plot', 'continuity', 'character', 'pacing', 'language', 'research', 'other']
+export const ISSUE_KINDS = ['to-do', 'fix', 'plot', 'continuity', 'character', 'pacing', 'language', 'research', 'other']
 export interface Issue { id: string; title: string; detail?: string; kind: string; chapterId?: string; status: 'open' | 'fixed'; at: number; fixedAt?: number }
 const issues = (sid: string) => collection(D(), 'stories', sid, 'issues')
 export async function listIssues(sid: string): Promise<Issue[]> {
@@ -135,3 +135,59 @@ export async function saveArt(sid: string, key: string, prompt: string) { await 
 
 /** The house style for illustration prompts: classic Tamil serial art. */
 export const ART_STYLE = 'Black-and-white ink illustration in the style of classic Tamil magazine serial art (1950s to 1970s): confident brush and pen line work, fine cross-hatching and halftone dot shading, expressive faces with large eyes, detailed traditional South Indian dress and jewellery, period architecture in the background, printed-page look, no colour, no text in the image.'
+
+// Books you read: moved here from Life Quest's Trackers.
+export const BOOK_STATUSES = ['to read', 'reading', 'finished', 'dropped']
+export interface Book { id: string; title: string; author: string; status: string; start?: string; finished?: string; rating?: number; pages?: number; progress?: number; tags?: string; notes?: string; at: number }
+const books = () => collection(D(), 'books')
+export async function listBooks(): Promise<Book[]> {
+  const s = await getDocs(books())
+  return s.docs.map(d => ({ ...(d.data() as Omit<Book, 'id'>), id: d.id }))
+}
+export async function saveBook(b: Omit<Book, 'id'> & { id?: string }) {
+  const data = clean({ ...b, id: undefined, at: Date.now() })
+  if (b.id) await setDoc(doc(books(), b.id), data); else await addDoc(books(), data)
+}
+export async function deleteBook(id: string) { await deleteDoc(doc(books(), id)) }
+
+/** The extra parts of a file moved from Life Quest: characters, to-do and fixes, chapter notes, books.
+ * Anything already here (same key) is left as it is, so loading the file twice is safe. */
+export interface MoveFile {
+  characters?: { key: string; name: string; otherNames?: string; storyIds: string[]; role?: string; traits?: string; notes?: string }[]
+  issues?: { key: string; storyId: string; title: string; kind: string; chapterTitle?: string; status: 'open' | 'fixed' }[]
+  chapterNotes?: { storyId: string; chapterTitle: string; note: string }[]
+  books?: (Omit<Book, 'id' | 'at'> & { key: string; at?: number })[]
+}
+export async function importExtras(f: MoveFile, onStep: (what: string) => void): Promise<{ characters: number; issues: number; notes: number; books: number }> {
+  const out = { characters: 0, issues: 0, notes: 0, books: 0 }
+  const exists = async (ref: ReturnType<typeof doc>) => (await getDoc(ref)).exists()
+  onStep('characters')
+  for (const c of f.characters ?? []) {
+    const ref = doc(chars(), c.key); if (await exists(ref)) continue
+    await setDoc(ref, clean({ name: c.name, otherNames: c.otherNames, storyIds: c.storyIds ?? [], role: c.role, traits: c.traits, notes: c.notes, updatedAt: Date.now() })); out.characters++
+  }
+  const partsOf = new Map<string, { id: string; title: string; summary?: string }[]>()
+  const chaptersOf = async (sid: string) => {
+    if (!partsOf.has(sid)) { const ps = await getDocs(collection(D(), 'stories', sid, 'parts')); partsOf.set(sid, ps.docs.map(d => ({ id: d.id, title: String(d.data().title ?? ''), summary: d.data().summary }))) }
+    return partsOf.get(sid)!
+  }
+  const find = async (sid: string, t?: string) => { if (!t) return undefined; const n = t.toLowerCase().trim(); return (await chaptersOf(sid)).find(p => p.title.toLowerCase().trim() === n || p.title.toLowerCase().startsWith(n) || n.startsWith(p.title.toLowerCase().trim()))?.id }
+  onStep('to-do and fixes')
+  for (const i of f.issues ?? []) {
+    const ref = doc(issues(i.storyId), i.key); if (await exists(ref)) continue
+    await setDoc(ref, clean({ title: i.title, kind: i.kind, chapterId: await find(i.storyId, i.chapterTitle), status: i.status, at: Date.now() })); out.issues++
+  }
+  onStep('chapter notes')
+  for (const n of f.chapterNotes ?? []) {
+    const pid = await find(n.storyId, n.chapterTitle); if (!pid) continue
+    const p = (await chaptersOf(n.storyId)).find(x => x.id === pid)
+    if (p?.summary) continue
+    await setDoc(doc(D(), 'stories', n.storyId, 'parts', pid), { summary: n.note }, { merge: true }); out.notes++
+  }
+  onStep('books')
+  for (const b of f.books ?? []) {
+    const ref = doc(books(), b.key); if (await exists(ref)) continue
+    await setDoc(ref, clean({ ...b, key: undefined, at: b.at || Date.now() })); out.books++
+  }
+  return out
+}

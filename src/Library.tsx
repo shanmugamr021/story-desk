@@ -1,6 +1,7 @@
 // The library: every story as a card with its summary, with search and filters by kind.
 import { useEffect, useMemo, useState } from 'react'
 import { go } from './App'
+import { importExtras, type MoveFile } from './studio'
 import { exportLibrary, importLibrary, KINDS, listStories, newStory, type Kind, type LibraryFile, type Story } from './data'
 import { download, fmtDate, isTamil, ONE } from './util'
 import { pickFromDrive } from './drive'
@@ -97,7 +98,10 @@ function Tools({ empty, onDone }: { empty: boolean; onDone: () => void }) {
       const data = JSON.parse(text) as LibraryFile
       const refresh = !empty && (data.version ?? 1) >= 2 && confirm('Update your stories to the new layout from this file? Stories you have not changed since loading them are replaced with the new version (chapters, scenes, archive). Any story you have edited stays exactly as it is.')
       const r = await importLibrary(data, (d, t, title) => setStep(title ? `Loading ${d + 1} of ${t}: ${title}` : 'Finishing…'), refresh)
+      const x = data as LibraryFile & MoveFile
+      const e = x.characters || x.issues || x.books || x.chapterNotes ? await importExtras(x, w => setStep(`Loading ${w}…`)) : null
       setStep([
+        e && [e.characters && `${e.characters} characters`, e.issues && `${e.issues} to-do and fixes`, e.notes && `${e.notes} chapter notes`, e.books && `${e.books} books`].filter(Boolean).join(', ') + (e.characters + e.issues + e.notes + e.books ? ' added' : 'Nothing new from Life Quest'),
         r.added && `${r.added} stories added`, r.replaced && `${r.replaced} updated to the new layout`,
         r.skipped && `${r.skipped} you already had were left as they are`,
         r.kept.length && `${r.kept.length} you had edited were kept as they are (${r.kept.join(', ')})`,
