@@ -91,6 +91,8 @@ export async function setArchived(sid: string, pid: string, archived: boolean) {
   await setDoc(doc(parts(sid), pid), { archived, updatedAt: Date.now() }, { merge: true }); await totals(sid)
   const t = (await getDoc(doc(parts(sid), pid))).data()?.title; await logChange(sid, `${archived ? 'Moved to the archive' : 'Restored from the archive'}: ${t ?? 'a part'}`, pid)
 }
+/** Recounts a story's words and parts after a change. */
+export async function recount(sid: string) { await totals(sid) }
 async function totals(sid: string) {
   const ps = (await listParts(sid)).filter(p => !p.archived)
   const words = ps.reduce((a, p) => a + (p.words || 0), 0)

@@ -11,6 +11,7 @@ import { scenesOf } from './Chapter'
 import { applyImport, listBookVersions, parseBooks, planImport, restoreBooks, type BookVersion, type Plan as ImportPlan } from './bookImport'
 import { pickDataFile } from './drive'
 import { askInChat } from './askBus'
+import { fixAsk } from './reset'
 import { BookReviews } from './Tools'
 import {
   BOOK_STATUSES, deleteBook, listBooks, saveBook, setBookCover, findCover, shrinkCover, coverKey, setCoverKey, type Book,
@@ -294,7 +295,8 @@ export function HistoryView({ story, parts }: { story: Story; parts: Part[] }) {
 }
 
 /** Things to fix, tied to chapters, open until marked fixed. */
-export function IssuesView({ story, parts }: { story: Story; parts: Part[] }) {
+export function IssuesView({ story, parts, fix }: { story: Story; parts: Part[]; fix?: boolean }) {
+  const [skip, setSkip] = useState<string[]>([])
   const [list, setList] = useState<Issue[] | null>(null)
   const [show, setShow] = useState<'open' | 'fixed'>('open')
   const [draft, setDraft] = useState<{ title: string; kind: string; chapterId: string; detail: string }>({ title: '', kind: 'plot', chapterId: '', detail: '' })
@@ -309,9 +311,37 @@ export function IssuesView({ story, parts }: { story: Story; parts: Part[] }) {
   const set = async (i: Issue, status: Issue['status']) => { await saveIssue(story.id, { ...i, status, fixedAt: status === 'fixed' ? Date.now() : undefined }); load() }
   const shown = (list ?? []).filter(i => i.status === show)
   const nOpen = (list ?? []).filter(i => i.status === 'open').length
+  const fixWithClaude = (i: Issue) => { const ch = parts.find(p => p.id === i.chapterId); askInChat(fixAsk(i.title, i.detail, ch?.title)) }
+  const openOnes = (list ?? []).filter(i => i.status === 'open')
+  const queue = openOnes.filter(i => !skip.includes(i.id))
+  const now = queue[0]
+  if (fix) {
+    const ch = now && parts.find(p => p.id === now.chapterId)
+    return (
+      <div className="issues fixmode">
+        <div className="row between"><h1 className="ptitle2">Fix issues</h1><a className="btn sm ghost" href={`#/s/${enc(story.id)}/_issues`}>Leave fix mode</a></div>
+        {err && <p className="error">{err}</p>}
+        {list === null ? <p className="muted">Loading…</p> : !openOnes.length ? <p className="muted">No open issues in {story.title}. Nothing to fix.</p> : !now ? (
+          <><p className="muted">You skipped the rest. {openOnes.length} still open.</p><button className="btn" onClick={() => setSkip([])}>Go through the skipped ones</button></>
+        ) : (
+          <div className="card fixcard">
+            <p className="muted small">Issue {openOnes.length - queue.length + 1} of {openOnes.length}{skip.length ? ` · ${skip.length} skipped` : ''}</p>
+            <div><span className="tag">{now.kind}</span> <strong>{now.title}</strong>{ch && <> · <a href={`#/s/${enc(story.id)}/${enc(ch.id)}`}>{ch.title}</a></>}</div>
+            {now.detail && <p className="small">{now.detail}</p>}
+            <div className="row tight">
+              <button className="btn primary sm" onClick={() => fixWithClaude(now)} title="Puts the issue in the Story Assistant, which suggests the fix as cards you can Apply">✦ Fix with Claude</button>
+              <button className="btn sm" onClick={() => set(now, 'fixed')}>Mark fixed</button>
+              <button className="btn ghost sm" onClick={() => setSkip([...skip, now.id])}>Skip</button>
+            </div>
+            <p className="tiny muted">Fix with Claude opens the Story Assistant with this issue. Send it, Apply the fix you like, then Mark fixed to go to the next one.</p>
+          </div>
+        )}
+      </div>
+    )
+  }
   return (
     <div className="issues">
-      <h1 className="ptitle2">Issues and to-do</h1>
+      <div className="row between"><h1 className="ptitle2">Issues and to-do</h1>{nOpen > 0 && <a className="btn sm" href={`#/s/${enc(story.id)}/_fix`}>Fix one by one</a>}</div>
       <div className="seg">
         <button className={show === 'open' ? 'on' : ''} onClick={() => setShow('open')}>Open {nOpen}</button>
         <button className={show === 'fixed' ? 'on' : ''} onClick={() => setShow('fixed')}>Fixed {(list?.length ?? 0) - nOpen}</button>
@@ -338,6 +368,7 @@ export function IssuesView({ story, parts }: { story: Story; parts: Part[] }) {
                 {i.detail && <p className="small">{i.detail}</p>}
                 <div className="row tight">
                   {i.status === 'open' ? <button className="btn sm" onClick={() => set(i, 'fixed')}>Mark fixed</button> : <button className="btn ghost sm" onClick={() => set(i, 'open')}>Reopen</button>}
+                  {i.status === 'open' && <button className="btn ghost sm" onClick={() => fixWithClaude(i)}>✦ Fix with Claude</button>}
                   <button className="btn ghost sm" onClick={() => askInChat(`About the issue "${i.title}"${ch ? ` in ${ch.title}` : ''}: ${i.detail ?? ''}\n\nMy question: `)}>Ask in chat</button>
                   <button className="link small" onClick={async () => { if (confirm('Delete this issue?')) { await deleteIssue(story.id, i.id); load() } }}>Delete</button>
                 </div>

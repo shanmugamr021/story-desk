@@ -1,6 +1,12 @@
 // What changed in Story Desk, newest first. Add an entry with each release; the footer shows the top version.
 export interface Release { version: string; date: string; title: string; items: string[] }
 export const RELEASES: Release[] = [
+  { version: '1.28', date: '2026-12-20', title: 'Fix issues, clear a draft, start from a skeleton', items: [
+    'Story options on each story\'s Overview: Fix issues, Clear draft and timeline, and Reset to empty chapter skeleton.',
+    'Fix issues goes through the open issues one at a time. Fix with Claude puts each one in the Story Assistant, which offers the fix as cards to Apply; then Mark fixed moves you on. Every open issue also has Fix with Claude.',
+    'Clear draft and timeline moves the chapters and drafts you pick into the Archive and clears the timeline. Reset to skeleton does the same and adds empty chapters with the old titles, summaries and scene titles; open issues move with their chapter.',
+    'Nothing is deleted: old parts stay in the Archive with all their versions, and Undo on the Overview brings the last clear or reset back, timeline included.',
+  ] },
   { version: '1.27', date: '2026-12-20', title: 'A two-way Story Assistant', items: [
     "Apply on an issue card puts it in that story's Issues list (it now says Added to Issues), and Apply all issues adds a whole batch in one press.",
     'Type your own suggestion in the chat: Claude says whether it works, sharpens it if it can, and turns it into cards you can apply or skip. It also offers its own suggestions as cards.',

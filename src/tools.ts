@@ -111,7 +111,8 @@ export interface Land { id: string; name: string; ta?: string; heroine?: string;
 export interface Era { id: string; name: string; from: number; to: number; note?: string }
 export interface TItem { id: string; title: string; land: string; year: number; partId?: string; note?: string; order: number }
 export interface Timeline { unit: string; lands: Land[]; eras: Era[]; items: TItem[]; at?: number; labels?: Record<string, string>; placeWord?: string }
-export async function getTimeline(sid: string): Promise<Timeline | null> { const d = await getDoc(doc(D(), 'stories', sid, 'meta', 'timeline')); return d.exists() ? d.data() as Timeline : null }
+/** A cleared timeline (from Clear draft and timeline) reads as no timeline, so the page offers to build a new one. */
+export async function getTimeline(sid: string): Promise<Timeline | null> { const d = await getDoc(doc(D(), 'stories', sid, 'meta', 'timeline')); return d.exists() && !(d.data() as { cleared?: boolean }).cleared ? d.data() as Timeline : null }
 export async function saveTimeline(sid: string, t: Timeline) { await setDoc(doc(D(), 'stories', sid, 'meta', 'timeline'), clean({ ...t, at: Date.now() })) }
 /** The five Tamil lands (ஐந்திணை) as a starting point; everything else about the story lives only in your database. */
 export function thinaiTemplate(): Timeline {
