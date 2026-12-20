@@ -12,7 +12,7 @@ import { fmtTime, isTamil } from './util'
 
 interface Heroine { name: string; age: number; look: string; background: string; nature: string; wants: string; guard: string }
 interface Turn { who: 'me' | 'her'; text: string; delta?: number; why?: string; craft?: string }
-interface Play { id: string; at: number; title: string; heroine: Heroine; place: string; situation: string; hero: string; opening: string; turns: Turn[]; affinity: number; ended?: boolean; ending?: string }
+interface Play { id: string; at: number; title: string; heroine: Heroine; place: string; situation: string; hero: string; heroSketch?: string; opening: string; turns: Turn[]; affinity: number; ended?: boolean; ending?: string }
 
 const D = () => { const d = getDb(); if (!d) throw new Error('Not connected'); return d }
 const plays = () => collection(D(), 'plays')
@@ -27,26 +27,28 @@ export function PlayPage() {
   const [linked, setLinked] = useState(claudeLinked())
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState('')
-  const [hero, setHero] = useState(() => localStorage.getItem('sd-play-hero') || 'Mugilan')
+  const [hero, setHero] = useState('')
   const [hint, setHint] = useState('')
   useEffect(() => onLinkChange(() => setLinked(claudeLinked())), [])
   const load = () => getDocs(query(plays(), orderBy('at', 'desc'), limit(30))).then(s => setList(s.docs.map(d => ({ ...(d.data() as Omit<Play, 'id'>), id: d.id }))), e => { setErr(msg(e)); setList([]) })
   useEffect(() => { load() }, [])
   const start = async (surprise = false) => {
-    const H = hero.trim() || 'Mugilan'; const wish = surprise ? '' : hint.trim()
-    localStorage.setItem('sd-play-hero', H); setErr(''); setBusy('Claude is inventing her and the setting…')
+    const mine = hero.trim(); const wish = surprise ? '' : hint.trim()
+    setErr(''); setBusy('Claude is inventing the story, the hero and her…')
     try {
       const names = (await listCharacters()).map(c => c.name).join(', ')
       const { value } = await askClaude(`${RULES}
 
-Invent a NEW heroine and an opening for a scene with Shan's hero, ${H}. ${wish ? `Shan's wish for this one: ${wish}.` : `Surprise him: pick something fresh and unexpected (seed ${Math.random().toString(36).slice(2, 7)}): any city, town or village in Tamil Nadu or elsewhere in India, any walk of life, any season.`}
+Invent a NEW scene: a heroine, ${mine ? `and Shan's hero, who is called ${mine}` : "and a hero for Shan to play, with a name that fits this story's place, era and community (a fresh name each time, not Mugilan or any existing character)"}. ${wish ? `Shan's wish for this one: ${wish}.` : `Surprise him: pick something fresh and unexpected (seed ${Math.random().toString(36).slice(2, 7)}): any city, town or village in Tamil Nadu or elsewhere in India, any walk of life, any season.`}
 Her name, look and nature must be clearly different from all of these existing characters: ${names || '(none)'}.
+${mine ? '' : 'Give the hero a one-line sketch too: his age (adult), work and what brought him here.'}
 She is an adult (between 22 and 34). Give her a real life: work, family situation, something she wants and something that makes her guarded.
 The opening is 120 to 200 words of prose that sets the place and the moment they meet, and ends with her own first words to him, in her voice, that invite his reply.
-Reply with only JSON: {"heroine": {"name": string, "age": number, "look": string, "background": string, "nature": string, "wants": string, "guard": string}, "place": string, "situation": string (one line), "title": string (a short scene title), "opening": string}`, { json: true })
-      const v = value as Partial<Play> & { heroine?: Heroine }
+Reply with only JSON: {"hero": string (his name)${mine ? '' : ', "heroSketch": string'}, "heroine": {"name": string, "age": number, "look": string, "background": string, "nature": string, "wants": string, "guard": string}, "place": string, "situation": string (one line), "title": string (a short scene title), "opening": string}`, { json: true })
+      const v = value as Partial<Play> & { heroine?: Heroine; heroSketch?: string }
+      const H = mine || (typeof v.hero === 'string' && v.hero.trim()) || 'Hero'
       if (!v?.heroine?.name || !v.opening) throw new Error('Claude did not set up the scene. Try again.')
-      const p: Play = { id: rid(), at: Date.now(), title: v.title || `${H} and ${v.heroine.name}`, heroine: { ...v.heroine, age: Math.max(22, Number(v.heroine.age) || 25) }, place: v.place || '', situation: v.situation || '', hero: H, opening: v.opening, turns: [], affinity: 20 }
+      const p: Play = { id: rid(), at: Date.now(), title: v.title || `${H} and ${v.heroine.name}`, heroine: { ...v.heroine, age: Math.max(22, Number(v.heroine.age) || 25) }, place: v.place || '', situation: v.situation || '', hero: H, heroSketch: mine ? undefined : v.heroSketch, opening: v.opening, turns: [], affinity: 20 }
       await save(p); setCur(p); load()
     } catch (e) { setErr(msg(e)) } finally { setBusy('') }
   }
@@ -59,7 +61,7 @@ Reply with only JSON: {"heroine": {"name": string, "age": number, "look": string
       {!linked && <p className="note slim">Claude plays her through your Claude tab. Open Story Desk from the Claude page first.</p>}
       <div className="card playnew">
         <div className="two">
-          <label>Your hero's name<input value={hero} onChange={e => setHero(e.target.value)} placeholder="Mugilan" /></label>
+          <label>Hero's name (optional)<input value={hero} onChange={e => setHero(e.target.value)} placeholder="Leave empty and Claude names him for the story" /></label>
           <label>Any wish for her or the place? (optional)<input value={hint} onChange={e => setHint(e.target.value)} placeholder="A temple town at festival time, a librarian…" /></label>
         </div>
         <div className="row tight"><button className="btn primary" disabled={!!busy || !linked} onClick={() => start(true)}>{busy ? 'Setting the scene…' : '✦ Surprise me'}</button>
@@ -139,6 +141,7 @@ Reply with only JSON: {"reply": string, "delta": number, "why": string, "craft":
         <div><h1 className="ptitle2">{p.title}</h1><p className="muted small">{p.place} · {p.situation}</p></div>
         <Meter v={p.affinity} />
       </div>
+      {p.heroSketch && <p className="small herosk">You play <strong>{p.hero}</strong>: {p.heroSketch}</p>}
       <details className="herocard"><summary><strong>{h.name}</strong>, {h.age} <span className="muted small">· who she is</span></summary>
         <p className="small"><b>Look:</b> {h.look}</p><p className="small"><b>Life:</b> {h.background}</p><p className="small"><b>Nature:</b> {h.nature}</p><p className="small"><b>Wants:</b> {h.wants}</p><p className="small"><b>Guarded about:</b> {h.guard}</p></details>
       <div className="scene">

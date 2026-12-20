@@ -2,7 +2,7 @@
 export interface Release { version: string; date: string; title: string; items: string[] }
 export const RELEASES: Release[] = [
   { version: '1.23', date: '2026-12-20', title: 'Story Play as a chat', items: [
-    'Surprise me starts a scene in one press: Claude invents her, the place and her first words. Your hero is Mugilan unless you change the name.',
+    'Surprise me starts a scene in one press: Claude invents the place, the hero you play (with a name that fits the story), her, and her first words. You can still name the hero yourself.',
     'The scene is a chat: you write as him, she answers every time, and it goes on as long as you like.',
     'The affinity change sits quietly under each of your lines; tap it for the craft note.',
   ] },
