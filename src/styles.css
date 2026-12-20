@@ -623,7 +623,7 @@ label.inl { display: inline-flex; align-items: center; gap: 6px; margin: 0; font
 .rules { display: grid; gap: 8px }
 .rules input { min-width: 0; flex: 1 }
 .rules input.num, input.num { width: 90px; flex: 0 0 auto }
-.player { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); width: min(680px, calc(100vw - 24px)); z-index: 35; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 10px 40px rgba(0,0,0,.35); padding: 8px 10px; display: grid; gap: 6px; animation: rise .2s ease both }
+.player { position: fixed; left: 0; right: 0; margin: 0 auto; bottom: 14px; width: min(680px, calc(100vw - 24px)); z-index: 35; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 10px 40px rgba(0,0,0,.35); padding: 8px 10px; display: grid; gap: 6px; animation: rise .2s ease both }
 .player-row { display: flex; align-items: center; gap: 6px }
 .pbtn { width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel2); color: var(--text); cursor: pointer; display: grid; place-items: center; font-size: .9rem; flex: 0 0 auto }
 .pbtn.main { width: 40px; height: 40px; background: var(--accent); color: var(--on-accent); border-color: var(--accent) }
