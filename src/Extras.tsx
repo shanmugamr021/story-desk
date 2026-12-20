@@ -235,7 +235,7 @@ export function IssuesView({ story, parts }: { story: Story; parts: Part[] }) {
 const BLANK: Omit<Character, 'id' | 'updatedAt'> = { name: '', otherNames: '', storyIds: [], role: '', look: '', traits: '', voice: '', notes: '' }
 
 /** Every character across all stories, with clash warnings so each one stays unique. */
-export function CharactersPage({ storyId }: { storyId?: string }) {
+export function CharactersPage({ storyId, embedded }: { storyId?: string; embedded?: boolean }) {
   const [list, setList] = useState<Character[] | null>(null)
   const [stories, setStories] = useState<Story[]>([])
   const [edit, setEdit] = useState<(Omit<Character, 'id' | 'updatedAt'> & { id?: string }) | null>(null)
@@ -253,8 +253,8 @@ export function CharactersPage({ storyId }: { storyId?: string }) {
     try { await saveCharacter({ ...edit, name: edit.name.trim() }); setEdit(null); load() } catch (e) { setErr(msg(e)) }
   }
   return (
-    <div className="characters wrap">
-      <nav className="crumbs"><a href="#/">My stories</a> <span>›</span> <span>Characters</span></nav>
+    <div className={`characters ${embedded ? '' : 'wrap'}`}>
+      {!embedded && <nav className="crumbs"><a href="#/">My stories</a> <span>›</span> <span>Characters</span></nav>}
       <h1 className="ptitle2">Characters</h1>
       <p className="muted small">Everyone in all your stories, in one place, so no two characters share a name, a look or a nature.</p>
       <div className="row tight">
