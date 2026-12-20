@@ -4,7 +4,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
-export function Menu({ label = 'More', title, icon = false, children }: { label?: string; title?: string; icon?: boolean; children: React.ReactNode }) {
+export function Menu({ label = 'More', title, icon = false, face, cls, children }: { label?: string; title?: string; icon?: boolean; face?: React.ReactNode; cls?: string; children: React.ReactNode }) {
   const [open, setOpen] = useState(false)
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null)
   const btn = useRef<HTMLButtonElement>(null)
@@ -16,7 +16,7 @@ export function Menu({ label = 'More', title, icon = false, children }: { label?
     let top = b.bottom + gap
     if (top + h > innerHeight - 8 && b.top - gap - h >= 8) top = b.top - gap - h
     top = Math.max(8, Math.min(top, innerHeight - h - 8))
-    let left = icon ? b.right - w : b.left
+    let left = icon || face ? b.right - w : b.left
     left = Math.max(8, Math.min(left, innerWidth - w - 8))
     setPos({ top, left })
   }
@@ -32,8 +32,8 @@ export function Menu({ label = 'More', title, icon = false, children }: { label?
   }, [open])
   return (
     <span className="menu">
-      <button type="button" ref={btn} className={icon ? 'menu-dots' : 'btn'} title={title ?? label} aria-label={title ?? label} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(o => !o)}>
-        {icon ? '⋯' : <>{label} <span aria-hidden className="menu-caret">▾</span></>}
+      <button type="button" ref={btn} className={cls ?? (icon ? 'menu-dots' : 'btn')} title={title ?? label} aria-label={title ?? label} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(o => !o)}>
+        {face ?? (icon ? '⋯' : <>{label} <span aria-hidden className="menu-caret">▾</span></>)}
       </button>
       {open && createPortal(
         <div className="menu-list" role="menu" ref={list} style={{ position: 'fixed', top: pos?.top ?? -9999, left: pos?.left ?? -9999 }}

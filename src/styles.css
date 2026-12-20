@@ -429,7 +429,7 @@ textarea.cell { color: var(--text) }
 
 .themepick { position: relative; margin-left: 10px }
 .themepick > button { width: 34px; height: 34px; padding: 0; justify-content: center; border-radius: 50%; color: var(--muted) }
-.thememenu { position: absolute; left: 0; top: 42px; z-index: 60; min-width: 230px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 6px; box-shadow: var(--shadow); animation: rise .2s var(--ease) both }
+.thememenu { position: absolute; right: 0; top: 42px; z-index: 60; min-width: 230px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 6px; box-shadow: var(--shadow); animation: rise .2s var(--ease) both }
 .thememenu button { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; background: none; border: 0; color: var(--text); padding: 8px 10px; border-radius: 8px; cursor: pointer; font: 14px var(--sans) }
 .thememenu button:hover { background: var(--hover) } .thememenu button.on { background: var(--soft) }
 .thememenu small { color: var(--muted); display: block; font-size: 12px }
@@ -562,11 +562,7 @@ img.cover { display: block; object-fit: cover; background: var(--panel2) }
 @media (max-width: 820px) {
   .top { flex-wrap: wrap; gap: 6px 10px; padding: 8px 12px }
   .top .brand { flex: 1 }
-  .toplinks { order: 5; width: 100%; overflow-x: auto; gap: 18px; padding: 2px 0 4px; scrollbar-width: none; -webkit-overflow-scrolling: touch }
-  .toplinks::-webkit-scrollbar { display: none }
-  .toplinks .toplink { margin-left: 0; white-space: nowrap; flex-shrink: 0 }
-  .top .who { margin-left: 0 }
-  .top .who .btn { padding: 4px 8px }
+  .navwrap { order: 5; flex: 1 1 100% }
   .assistant { width: 100vw; border-left: 0 }
   .ai-resize { display: none }
   .shelf { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 16px 12px }
@@ -835,10 +831,40 @@ a.proj-title:hover { text-decoration: underline }
 [data-theme="quest"] .card.contest h3 { font-family: var(--sans); font-weight: 700 }
 .qlist { grid-template-columns: minmax(0, 1fr) }
 [data-theme="quest"] .top .btn.ghost { border-color: var(--line); background: #fff }
-.brand, .toplink, .who { white-space: nowrap }
-.toplinks { overflow-x: auto; scrollbar-width: none; flex-shrink: 1 }
-.toplinks::-webkit-scrollbar { display: none }
 [data-theme="quest"] .seg { border-radius: 999px; padding: 3px }
 [data-theme="quest"] .seg button { border-radius: 999px }
 [data-theme="quest"] .seg button.on, [data-theme="quest"] .seg button[aria-pressed=true] { background: var(--amber); color: #17140f; box-shadow: none }
 [data-theme="quest"] .toplink .count { background: #17140f }
+
+/* Top bar: one line at any width. Links that don't fit go into More; the right side stays compact. */
+.top { flex-wrap: nowrap }
+.brand { white-space: nowrap; flex: none }
+.navwrap { flex: 1 1 auto; min-width: 0; display: flex }
+.toplinks { display: inline-flex; flex-wrap: nowrap; align-items: center; gap: 2px; max-width: 100%; overflow: hidden }
+.toplink { white-space: nowrap; flex: none; margin-left: 0; padding: 6px 10px; border-radius: 8px }
+button.toplink { background: none; border: 0; cursor: pointer; font: 600 14px var(--sans); color: var(--muted) }
+.toplink.active { color: var(--text) }
+.topright { display: flex; align-items: center; gap: 8px; flex: none; margin-left: auto }
+.topright .themepick .btn { padding: 6px 8px }
+.claudebadge::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #4ade80; margin-right: 6px; vertical-align: 1px }
+.avatar { width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel2); color: var(--text); font: 700 14px var(--sans); cursor: pointer; display: grid; place-items: center }
+.avatar:hover, .avatar[aria-expanded=true] { border-color: var(--text) }
+.menu-label { display: block; padding: 8px 12px 6px; font-size: 12.5px; color: var(--muted); border-bottom: 1px solid var(--line); margin-bottom: 4px; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.menu-list > a.on { background: var(--soft); font-weight: 600 }
+.menu-list .count, .toplink .count { margin-left: 6px }
+.syncbtn { margin-left: 0; max-width: none; gap: 6px }
+.syncicon { position: relative; gap: 6px; padding: 5px 11px }
+.syncicon.spin svg { animation: sdspin 1s linear infinite }
+@keyframes sdspin { to { transform: rotate(360deg) } }
+.syncdot { position: absolute; top: 3px; right: 4px; width: 7px; height: 7px; border-radius: 50% }
+.syncdot.ok { background: var(--ok) } .syncdot.old { background: var(--amber, #f5b21b) } .syncdot.never { background: var(--line) }
+.syncnote { max-width: 180px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+@media (max-width: 1100px) { .synclabel { display: none } .syncnote { display: none } }
+@media (max-width: 820px) {
+  .top { flex-wrap: wrap }
+  .topright { gap: 6px }
+  .claudebadge { font-size: 0; padding: 4px } .claudebadge::before { margin: 0 }
+}
+[data-theme="quest"] .toplink { padding: 7px 14px; border-radius: 999px }
+[data-theme="quest"] button.toplink { color: var(--text) }
+[data-theme="quest"] .avatar { background: #17140f; color: #fdfbf7; border-color: #17140f }

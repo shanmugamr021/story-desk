@@ -1,5 +1,5 @@
 // Story Desk: your stories, read and edited in one place, kept in your own Firebase database.
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { User } from 'firebase/auth'
 import { configured, translatorUrl } from './config'
 import { signIn, signOutNow, watchUser } from './data'
@@ -15,6 +15,7 @@ import { BookPage, ContestsPage, ExportPage, ReviewsPage } from './Tools'
 import { listInbox } from './inbox'
 import { ClaudeImport } from './claude/Bridge'
 import { SyncButton } from './SyncButton'
+import { Menu } from './Menu'
 
 /** #/ is the library, #/s/<story> a story, #/s/<story>/<part> a part of it, #/s/<story>/<part>/<scene> a scene in a chapter. */
 function useRoute() {
@@ -85,15 +86,16 @@ function Shell({ user, children }: { user?: User; children: React.ReactNode }) {
     <>
       <header className="top">
         <a href="#/" className="brand"><span className="logo" aria-hidden>✒</span> Story Desk</a>
-        {user && <nav className="toplinks">
-          {NAV.map(([href, label]) => <a key={href} href={href} className={`toplink${on === href ? ' active' : ''}`} aria-current={on === href ? 'page' : undefined}>{label}</a>)}
-          <InboxLink active={on === '#/inbox'} />
-          {!openedByTranslator() && <a href={translatorUrl} className="toplink" target="_blank" rel="noopener">Claude translator ↗</a>}
-        </nav>}
-        {user && <SyncButton />}
-        <ClaudeBadge />
-        <ThemeToggle />
-        {user && import.meta.env.MODE !== 'claude' && <span className="who">{user.displayName ?? user.email}<button className="btn ghost sm" onClick={() => signOutNow()}>Sign out</button></span>}
+        {user && <TopNav on={on} />}
+        <span className="topright">
+          {user && <SyncButton />}
+          <ClaudeBadge />
+          <ThemeToggle />
+          {user && import.meta.env.MODE !== 'claude' && <Menu cls="avatar" title={`Signed in as ${user.displayName ?? user.email ?? 'you'}`} face={<span aria-hidden>{[...(user.displayName ?? user.email ?? '?')][0].toUpperCase()}</span>}>
+            <span className="menu-label">{user.displayName ?? user.email}</span>
+            <button onClick={() => signOutNow()}>Sign out</button>
+          </Menu>}
+        </span>
       </header>
       <main><ClaudeImport />{children}</main>
       <footer className="foot"><span>Story Desk v{VERSION}</span><a href="#/whats-new">What's new</a></footer>
@@ -105,8 +107,8 @@ function Shell({ user, children }: { user?: User; children: React.ReactNode }) {
 function ClaudeBadge() {
   const [, tick] = useState(0)
   useEffect(() => { const off = onLinkChange(() => tick(n => n + 1)); const t = setInterval(() => tick(n => n + 1), 3000); return () => { off(); clearInterval(t) } }, [])
-  if (import.meta.env.MODE === 'claude') return claudeLinked() ? <span className="badge ok" title="Claude is built into this page">Claude built in</span> : null
-  if (claudeLinked()) return <span className="badge ok" title="Translate buttons send paragraphs to the Claude translator tab">Claude linked</span>
+  if (import.meta.env.MODE === 'claude') return claudeLinked() ? <span className="badge ok claudebadge" title="Claude is built into this page">Claude</span> : null
+  if (claudeLinked()) return <span className="badge ok claudebadge" title="Claude linked: translate buttons and the Story Assistant go to the Claude translator tab">Claude</span>
   if (openedByTranslator()) return <LinkLost />
   return null
 }
@@ -125,10 +127,45 @@ function LinkLost() {
   )
 }
 
-function InboxLink({ active }: { active?: boolean }) {
+function useInboxCount() {
   const [n, setN] = useState(0)
   useEffect(() => { const f = () => listInbox().then(l => setN(l.filter(i => i.state === 'pending').length), () => {}); f(); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])
-  return <a href="#/inbox" className={`toplink${active ? ' active' : ''}`} aria-current={active ? 'page' : undefined}>Inbox{n > 0 && <span className="count">{n}</span>}</a>
+  return n
+}
+
+/** The top links. Those that don't fit in the space left (a narrow window, or the Story Assistant open beside the page) move into a More menu, so no label ever wraps or hides under the buttons on the right. */
+function TopNav({ on }: { on: string }) {
+  const n = useInboxCount()
+  const items: { href: string; label: string; count?: number; ext?: boolean }[] = [...NAV.map(([href, label]) => ({ href, label })), { href: '#/inbox', label: 'Inbox', count: n }]
+  if (!openedByTranslator() && import.meta.env.MODE !== 'claude') items.push({ href: translatorUrl, label: 'Claude translator ↗', ext: true })
+  const wrap = useRef<HTMLDivElement>(null)
+  const widths = useRef<Record<string, number>>({})
+  const [fit, setFit] = useState(items.length)
+  const measure = () => {
+    const w = wrap.current; if (!w) return
+    w.querySelectorAll<HTMLElement>('[data-k]').forEach(el => { widths.current[el.dataset.k!] = el.offsetWidth })
+    const avail = w.clientWidth - 12, more = 84
+    const ws = items.map(i => widths.current[i.href] ?? 110)
+    const total = ws.reduce((a, x) => a + x, 0)
+    if (total <= avail) { setFit(items.length); return }
+    let used = 0, k = 0
+    while (k < ws.length && used + ws[k] + more <= avail) { used += ws[k]; k++ }
+    setFit(Math.max(1, k))
+  }
+  useLayoutEffect(measure)
+  useEffect(() => { const w = wrap.current; if (!w) return; const ro = new ResizeObserver(() => { setFit(items.length) }); ro.observe(w); return () => ro.disconnect() }, [])
+  const link = (i: typeof items[number], menu = false) => i.ext
+    ? <a key={i.href} data-k={menu ? undefined : i.href} href={i.href} className={menu ? '' : 'toplink'} target="_blank" rel="noopener">{i.label}</a>
+    : <a key={i.href} data-k={menu ? undefined : i.href} href={i.href} className={menu ? (on === i.href ? 'on' : '') : `toplink${on === i.href ? ' active' : ''}`} aria-current={on === i.href ? 'page' : undefined}>{i.label}{i.count ? <span className="count">{i.count}</span> : null}</a>
+  const shown = items.slice(0, fit), rest = items.slice(fit)
+  return (
+    <div className="navwrap" ref={wrap}>
+      <nav className="toplinks" aria-label="Pages">
+        {shown.map(i => link(i))}
+        {rest.length > 0 && <Menu cls={`toplink navmore${rest.some(i => i.href === on) ? ' active' : ''}`} face={<>More{rest.some(i => i.count) ? <span className="count">{rest.reduce((a, i) => a + (i.count ?? 0), 0)}</span> : null} <span aria-hidden className="menu-caret">▾</span></>} title="More pages">{rest.map(i => link(i, true))}</Menu>}
+      </nav>
+    </div>
+  )
 }
 
 function WhatsNew() {
