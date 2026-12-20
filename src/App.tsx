@@ -83,14 +83,33 @@ function LinkLost() {
   )
 }
 
+const THEMES = [
+  { id: 'light', name: 'Studio', note: 'Clean light, from AI Director Studio', a: '#f6f7f9', b: '#2563eb' },
+  { id: 'dark', name: 'Studio dark', note: 'The same, for night work', a: '#121417', b: '#60a5fa' },
+  { id: 'editorial', name: 'Editorial', note: 'Grey, black and vermilion, bold titles', a: '#e8e7e4', b: '#e3482b' },
+  { id: 'paper', name: 'Paper', note: 'Warm page and maroon, like a Tamil book', a: '#f4eddc', b: '#8e2f2f' },
+  { id: 'ink', name: 'Ink', note: 'Warm dark with amber', a: '#14110f', b: '#e0a458' },
+]
 function ThemeToggle() {
   const [t, setT] = useState(() => document.documentElement.dataset.theme || 'light')
-  const flip = () => { const n = t === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = n; try { localStorage.setItem('sd-theme', n) } catch { /* private mode */ } setT(n) }
+  const [open, setOpen] = useState(false)
+  useEffect(() => { if (!open) return; const f = (e: MouseEvent) => { if (!(e.target as Element).closest('.themepick')) setOpen(false) }; addEventListener('click', f); return () => removeEventListener('click', f) }, [open])
+  const pick = (n: string) => { document.documentElement.dataset.theme = n; try { localStorage.setItem('sd-theme', n) } catch { /* private mode */ } setT(n); setOpen(false) }
   return (
-    <button className="btn ghost themetoggle" title={t === 'dark' ? 'Light theme' : 'Dark theme'} aria-label={t === 'dark' ? 'Light theme' : 'Dark theme'} onClick={flip}>
-      {t === 'dark'
-        ? <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>
-        : <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" /></svg>}
-    </button>
+    <div className="themepick">
+      <button className="btn ghost" title="Theme" aria-label="Choose a theme" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.9 1.6-1.7 0-.5-.2-.9-.5-1.2-.3-.4-.5-.8-.5-1.3 0-1 .8-1.8 1.8-1.8h2.1A4.5 4.5 0 0 0 21 10.5C21 6.4 17 3 12 3z" /><circle cx="7.5" cy="10.5" r="1" /><circle cx="11" cy="7" r="1" /><circle cx="15.5" cy="7.5" r="1" /></svg>
+      </button>
+      {open && (
+        <div className="thememenu" role="menu">
+          {THEMES.map(x => (
+            <button key={x.id} role="menuitemradio" aria-checked={t === x.id} className={t === x.id ? 'on' : ''} onClick={() => pick(x.id)}>
+              <span className="swatch" style={{ ['--a' as string]: x.a, ['--b' as string]: x.b }} />
+              <span>{x.name}<small>{x.note}</small></span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   )
 }

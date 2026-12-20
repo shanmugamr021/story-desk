@@ -14,6 +14,34 @@
   --topbar: rgba(18,20,23,.86); --placeholder: #5d6670; --shadow: 0 12px 36px rgba(0,0,0,.5); --shadow-sm: 0 2px 8px rgba(0,0,0,.3);
   color-scheme: dark;
 }
+[data-theme="editorial"] {
+  --bg: #e8e7e4; --panel: #f4f3f1; --panel2: #dedcd8; --line: #cfccc6; --text: #121212; --muted: #5f5b55;
+  --accent: #e3482b; --accent2: #c23a20; --on-accent: #ffffff; --soft: #f6ddd6; --danger: #b42318; --ok: #1f7a3d;
+  --add: #e4f2e7; --del: #f8e1dc; --warn-bg: #f5ede0; --warn-line: #d9a648; --warn-text: #7a4b08; --hover: rgba(0,0,0,.04);
+  --topbar: rgba(232,231,228,.88); --placeholder: #9a958d; --shadow: 0 14px 34px rgba(18,18,18,.14); --shadow-sm: 0 2px 6px rgba(18,18,18,.08);
+  --display: 'Archivo', Inter, sans-serif;
+  color-scheme: light;
+}
+[data-theme="paper"] {
+  --bg: #f4eddc; --panel: #fbf7ec; --panel2: #efe6d0; --line: #e0d4b8; --text: #3a2e22; --muted: #7a6a55;
+  --accent: #8e2f2f; --accent2: #7a2626; --on-accent: #fff8ee; --soft: #f3dfd2; --danger: #a12a2a; --ok: #3f6b2f;
+  --add: #e6efd8; --del: #f3dcd3; --warn-bg: #f7ebcd; --warn-line: #cfa75a; --warn-text: #74511a; --hover: rgba(58,46,34,.04);
+  --topbar: rgba(244,237,220,.9); --placeholder: #b3a58c; --shadow: 0 12px 30px rgba(58,46,34,.14); --shadow-sm: 0 2px 6px rgba(58,46,34,.08);
+  color-scheme: light;
+}
+[data-theme="ink"] {
+  --bg: #14110f; --panel: #1d1916; --panel2: #26211d; --line: #3a322b; --text: #efe7dc; --muted: #a8998a;
+  --accent: #e0a458; --accent2: #f3c27d; --on-accent: #1b130a; --soft: #3b2c19; --danger: #e0685a; --ok: #8fc48a;
+  --add: #1f3a24; --del: #46201c; --warn-bg: #2b2216; --warn-line: #5c4526; --warn-text: #f3c27d; --hover: rgba(255,255,255,.03);
+  --topbar: rgba(20,17,15,.92); --placeholder: #5e544a; --shadow: 0 12px 36px rgba(0,0,0,.5); --shadow-sm: 0 2px 8px rgba(0,0,0,.3);
+  color-scheme: dark;
+}
+[data-theme="editorial"] h1, [data-theme="editorial"] .ptitle2, [data-theme="editorial"] .overview h1, [data-theme="editorial"] .brand { font-family: var(--display); font-weight: 800; letter-spacing: -.01em }
+[data-theme="editorial"] .btn, [data-theme="editorial"] .card, [data-theme="editorial"] .parts { border-radius: 4px }
+[data-theme="editorial"] .btn.primary { text-transform: none; letter-spacing: .01em }
+[data-theme="editorial"] .top { box-shadow: 0 2px 0 var(--text) }
+[data-theme="paper"] .writer2, [data-theme="paper"] .reader { --serif: 'Noto Serif Tamil', Literata, Georgia, serif }
+
 * { box-sizing: border-box }
 html, body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.55 var(--sans) }
 a { color: var(--accent2) }
@@ -356,3 +384,11 @@ textarea.cell { color: var(--text) }
 .ptable.md { margin-top: 0; font: 14px/1.5 var(--sans) }
 .prose ul { margin: 0 0 1.05em 1.2em; padding: 0 }
 .prose li { margin: .2em 0 }
+
+.themepick { position: relative; margin-left: 10px }
+.themepick > button { width: 34px; height: 34px; padding: 0; justify-content: center; border-radius: 50%; color: var(--muted) }
+.thememenu { position: absolute; left: 0; top: 42px; z-index: 60; min-width: 230px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 6px; box-shadow: var(--shadow); animation: rise .2s var(--ease) both }
+.thememenu button { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; background: none; border: 0; color: var(--text); padding: 8px 10px; border-radius: 8px; cursor: pointer; font: 14px var(--sans) }
+.thememenu button:hover { background: var(--hover) } .thememenu button.on { background: var(--soft) }
+.thememenu small { color: var(--muted); display: block; font-size: 12px }
+.swatch { width: 26px; height: 26px; border-radius: 8px; flex: none; border: 1px solid rgba(0,0,0,.12); background: linear-gradient(135deg, var(--a) 0 50%, var(--b) 50% 100%) }
