@@ -3,7 +3,7 @@ export interface Release { version: string; date: string; title: string; items: 
 export const RELEASES: Release[] = [
   { version: '1.18', date: '2026-12-20', title: 'Chat from Claude, on your phone too', items: [
     'The Claude page is now Story Desk chat: pick a story, ask or discuss with Claude there, including in the Claude app on your phone.',
-    'Send to Story Desk puts Claude's answer and its changes in that story's Story Assistant as cards to Apply or Skip; nothing changes until you press Apply.',
+    "Send to Story Desk puts Claude's answer and its changes in that story's Story Assistant as cards to Apply or Skip; nothing changes until you press Apply.",
     'The chat page keeps the story as it last saw it, so it works even when Story Desk is not open.',
   ] },
   { version: '1.17', date: '2026-12-20', title: 'Home', items: [
