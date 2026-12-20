@@ -110,7 +110,7 @@ export async function deleteContest(id: string) { await deleteDoc(doc(contests()
 export interface Land { id: string; name: string; ta?: string; heroine?: string; color: string }
 export interface Era { id: string; name: string; from: number; to: number; note?: string }
 export interface TItem { id: string; title: string; land: string; year: number; partId?: string; note?: string; order: number }
-export interface Timeline { unit: string; lands: Land[]; eras: Era[]; items: TItem[]; at?: number }
+export interface Timeline { unit: string; lands: Land[]; eras: Era[]; items: TItem[]; at?: number; labels?: Record<string, string>; placeWord?: string }
 export async function getTimeline(sid: string): Promise<Timeline | null> { const d = await getDoc(doc(D(), 'stories', sid, 'meta', 'timeline')); return d.exists() ? d.data() as Timeline : null }
 export async function saveTimeline(sid: string, t: Timeline) { await setDoc(doc(D(), 'stories', sid, 'meta', 'timeline'), clean({ ...t, at: Date.now() })) }
 /** The five Tamil lands (ஐந்திணை) as a starting point; everything else about the story lives only in your database. */
@@ -138,3 +138,14 @@ export async function saveReview(r: Omit<Review, 'id' | 'updatedAt' | 'at'> & { 
   await setDoc(doc(reviews(), id), clean({ ...rest, at: r.at ?? Date.now(), updatedAt: Date.now() })); return id
 }
 export async function deleteReview(id: string) { await deleteDoc(doc(reviews(), id)) }
+
+export const TL_COLORS = ['#7c6cf0', '#2f9e6e', '#c9862b', '#2f7fd1', '#c8553d', '#b5539a', '#5b8c2a', '#8a6d3b']
+export const TIMELINE_ASK = (title: string, summary: string, plan: string, chapters: string) => `You are laying out the timeline of Shan's story "${title}" for his writing app. Use ONLY what the story text, summary and plan below say. Do not invent events, dates, ages or places.
+Find: the periods the story moves between (for example "Shenba's girlhood" and "the present"), the main places, and each event or scene in story order, with the chapter it is in.
+For "when": use real years if the story gives them. If it does not, use the order of time as small numbers (1, 2, 3...) and give each number a short label such as "Shenba is 12" or "Present day". Flashbacks keep their own earlier time.
+Reply with JSON only: {"unit": "Year" or "", "periods": [{"name": string, "from": number, "to": number, "note": string}], "places": [{"name": string}], "labels": {"<number>": "<label>"}, "events": [{"title": "one short line", "place": "<a place name>", "when": number, "chapter": "<exact chapter title or empty>", "note": "one line"}]}. At most 40 events. Write in English; keep Tamil names as they are.
+
+Summary: ${summary || '(none)'}
+Plan: ${plan || '(none)'}
+
+${chapters}`

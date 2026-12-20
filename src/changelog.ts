@@ -1,6 +1,12 @@
 // What changed in Story Desk, newest first. Add an entry with each release; the footer shows the top version.
 export interface Release { version: string; date: string; title: string; items: string[] }
 export const RELEASES: Release[] = [
+  { version: '1.26', date: '2026-12-20', title: 'Each story its own timeline, and books as books', items: [
+    "Every story's Timeline is its own: Build from the story lays out its periods, places and events with chapters pinned. The five lands template is only for Five Lands.",
+    'Open the book on a Home card shows the collection as a book: the title story first, then the others and the planned ones, up to its target.',
+    'வரம்பு is now one chapter (its 12 parts as scenes), and My Tara is one chapter with English and Tamil side by side.',
+    "Inside a story, Characters shows just that story's people with a small Add button.",
+  ] },
   { version: '1.25', date: '2026-12-20', title: 'Image prompts that match the story', items: [
     "A character's image prompt is now written from the character card and the story's own passages about them, so the job, place, era and look match the story.",
   ] },

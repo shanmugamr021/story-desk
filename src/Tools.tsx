@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { getStory, listParts, listStories, partText, words, type Part, type Story } from './data'
-import { listBooks, listCharacters, saveIssue, type Book, type Character } from './studio'
+import { getPlan, listBooks, listCharacters, saveIssue, type Book, type Character } from './studio'
 import { askClaude, claudeLinked } from './claudeLink'
 import { askInChat } from './askBus'
 import { scenesOf } from './Chapter'
@@ -13,7 +13,7 @@ import { isTamilPara } from './scenes'
 import { download, fmtDate, isTamil, safeName } from './util'
 import { AZURE_VOICES, getVoices, isNatural, loadSettings, rankVoices, saveSettings, Speaker, voiceLabel, type Lang, type VoiceSettings } from './speech'
 import {
-  BASE_RULES, CONT_ASK, deleteContest, deleteReview, thinaiTemplate, getCont, getRules, getTimeline, listContests, listReviews, localCheck, newId,
+  BASE_RULES, CONT_ASK, TIMELINE_ASK, TL_COLORS, deleteContest, deleteReview, thinaiTemplate, getCont, getRules, getTimeline, listContests, listReviews, localCheck, newId,
   saveCont, saveContest, saveReview, saveRules, saveTimeline,
   type Contest, type ContCheck, type ContItem, type Review, type SpellRule, type Timeline, type TItem,
 } from './tools'
@@ -329,35 +329,64 @@ export function TimelineView({ story, parts }: { story: Story; parts: Part[] }) 
   const [edit, setEdit] = useState<TItem | null>(null)
   const [lands, setLands] = useState(false)
   const [err, setErr] = useState('')
+  const [busy, setBusy] = useState('')
   useEffect(() => { getTimeline(story.id).then(setT, e => setErr(msg(e))) }, [story.id])
   const chapters = parts.filter(p => p.kind === 'chapter' && !p.archived)
   const save = async (n: Timeline) => { setT(n); await saveTimeline(story.id, n).catch(e => setErr(msg(e))) }
   if (t === undefined) return <p className="muted">Loading…</p>
+  const fiveLands = story.id === 'five-lands' || /five lands|ஐந்திணை/i.test(story.title)
+  const build = async () => {
+    if (t && !confirm('Replace this timeline with a new one built from the story?')) return
+    setBusy('Claude is reading the story…'); setErr('')
+    try {
+      let body = chapters.map(p => `## ${p.title}\n${partText({ ...p, scenes: scenesOf(p) })}`).join('\n\n')
+      if (!chapters.length) body = parts.filter(p => !p.archived && p.kind !== 'chat').map(p => `## ${p.title}\n${partText(p)}`).join('\n\n')
+      if (body.length > 150000) body = body.slice(0, 150000) + '\n[cut for length]'
+      const plan = (await getPlan(story.id).catch(() => null))?.text ?? ''
+      const { value } = await askClaude(TIMELINE_ASK(story.title, story.summary ?? '', plan.slice(0, 8000), body), { json: true, careful: true })
+      const v = value as { unit?: string; periods?: { name: string; from: number; to: number; note?: string }[]; places?: { name: string }[]; labels?: Record<string, string>; events?: { title: string; place?: string; when: number; chapter?: string; note?: string }[] }
+      if (!v?.events?.length) throw new Error('Claude found no events. Try again, or start empty.')
+      const lands = (v.places ?? []).map((pl, i) => ({ id: 'pl' + i, name: pl.name, color: TL_COLORS[i % TL_COLORS.length] }))
+      const landOf = (n?: string) => lands.find(l => l.name.toLowerCase() === (n ?? '').toLowerCase())?.id ?? lands[0]?.id ?? 'all'
+      const next: Timeline = {
+        unit: v.unit ?? '', placeWord: 'Place', labels: v.labels ?? {}, lands,
+        eras: (v.periods ?? []).map((e, i) => ({ id: 'pe' + i, name: e.name, from: Number(e.from) || 0, to: Number(e.to) || Number(e.from) || 0, note: e.note })),
+        items: v.events.map((e, i) => ({ id: newId(), title: e.title, land: landOf(e.place), year: Number(e.when) || 0, partId: chapters.find(c => c.title.trim() === (e.chapter ?? '').trim())?.id, note: e.note, order: i + 1 })),
+      }
+      await save(next)
+    } catch (e) { setErr(msg(e)) } finally { setBusy('') }
+  }
   if (!t) return (
     <div className="tool-page">
       <h1 className="ptitle2">Timeline</h1>
-      <p className="muted small">Map the story's eras and pin each chapter to its land and year.</p>
-      <div className="row tight"><button className="btn primary" onClick={() => save(thinaiTemplate())}>Start with the five Tamil lands</button><button className="btn" onClick={() => save({ unit: 'Year', lands: [{ id: 'main', name: 'Main', color: '#60a5fa' }], eras: [], items: [] })}>Start empty</button></div>
-      <p className="tiny muted">Then add eras, heroines and pins under Lands and eras. Every name can be changed.</p>
+      <p className="muted small">The story's own timeline: its periods, places and events, with each chapter pinned where it happens.</p>
+      <div className="row tight">
+        <button className="btn primary" onClick={build} disabled={!!busy || !claudeLinked()} title={claudeLinked() ? '' : 'Open Story Desk from the Claude translator page to use this'}>Build from the story</button>
+        {fiveLands && <button className="btn" onClick={() => save(thinaiTemplate())}>Start with the five Tamil lands</button>}
+        <button className="btn ghost" onClick={() => save({ unit: '', placeWord: 'Place', lands: [{ id: 'main', name: 'Main place', color: '#60a5fa' }], eras: [], items: [] })}>Start empty</button></div>
+      {!claudeLinked() && <p className="tiny muted">Building from the story needs Claude: open Story Desk from the Claude translator page.</p>}
+      {busy && <p className="note slim">{busy}</p>}
       {err && <p className="error">{err}</p>}
     </div>
   )
   const years = [...new Set([...t.items.map(i => i.year), ...t.eras.filter(e => e.to - e.from <= 30).flatMap(e => Array.from({ length: e.to - e.from + 1 }, (_, k) => e.from + k))])].sort((a, b) => a - b)
-  const rows = [...(t.items.some(i => i.land === 'all') ? [{ id: 'all', name: 'All lands', color: '#888' }] : []), ...t.lands]
+  const pw = t.placeWord ?? (fiveLands ? 'Land' : 'Place')
+  const rows = [...(t.items.some(i => i.land === 'all') ? [{ id: 'all', name: pw === 'Land' ? 'All lands' : 'Everywhere', color: '#888' }] : []), ...t.lands]
   const pinned = new Set(t.items.map(i => i.partId).filter(Boolean))
   const loose = chapters.filter(p => !pinned.has(p.id))
   const eraOf = (y: number) => t.eras.find(e => y >= e.from && y <= e.to)
   const setItem = (it: TItem) => save({ ...t, items: t.items.some(x => x.id === it.id) ? t.items.map(x => x.id === it.id ? it : x) : [...t.items, it] })
   return (
     <div className="tool-page timeline">
-      <div className="row between"><h1 className="ptitle2">Timeline</h1><div className="row tight"><button className="btn sm" onClick={() => setEdit({ id: newId(), title: '', land: t.lands[0]?.id ?? 'all', year: years[years.length - 1] ?? 0, order: t.items.length + 1 })}>+ Add a pin</button><button className="btn sm ghost" onClick={() => setLands(!lands)} aria-expanded={lands}>Lands and eras</button></div></div>
+      <div className="row between"><h1 className="ptitle2">Timeline</h1><div className="row tight"><button className="btn sm" onClick={() => setEdit({ id: newId(), title: '', land: t.lands[0]?.id ?? 'all', year: years[years.length - 1] ?? 0, order: t.items.length + 1 })}>+ Add a pin</button><button className="btn sm ghost" onClick={() => setLands(!lands)} aria-expanded={lands}>{pw === 'Land' ? 'Lands and eras' : 'Places and periods'}</button>{claudeLinked() && <button className="btn sm ghost" onClick={build} disabled={!!busy}>Rebuild from the story</button>}</div></div>
+      {busy && <p className="note slim">{busy}</p>}
       {err && <p className="error">{err}</p>}
       <div className="eras">{t.eras.map((e, i) => (
         <div key={e.id} className={`era ${e.to - e.from > 30 ? 'gap' : ''}`}>{i > 0 && <span className="era-arrow" aria-hidden>→</span>}
-          <div><strong>{e.name}</strong><span className="tiny muted"> {t.unit} {e.from}{e.to !== e.from ? `–${e.to}` : ''}{e.to - e.from > 30 ? ` · ${(e.to - e.from + 1).toLocaleString()} years` : ''}</span>{e.note && <p className="tiny">{e.note}</p>}</div></div>))}</div>
+          <div><strong>{e.name}</strong>{t.unit && <span className="tiny muted"> {t.unit} {e.from}{e.to !== e.from ? `–${e.to}` : ''}{e.to - e.from > 30 ? ` · ${(e.to - e.from + 1).toLocaleString()} years` : ''}</span>}{e.note && <p className="tiny">{e.note}</p>}</div></div>))}</div>
       <div className="tl-scroll">
         <table className="tl-grid">
-          <thead><tr><th>Land</th>{years.map(y => <th key={y} title={eraOf(y)?.name}>{t.unit} {y}<span className="tiny muted">{eraOf(y)?.name.split(' ')[0]}</span></th>)}</tr></thead>
+          <thead><tr><th>{pw}</th>{years.map(y => <th key={y} title={eraOf(y)?.name}>{t.labels?.[String(y)] ?? `${t.unit} ${y}`.trim()}<span className="tiny muted">{eraOf(y)?.name}</span></th>)}</tr></thead>
           <tbody>{rows.map(l => (
             <tr key={l.id}><th style={{ ['--c' as string]: l.color }} className="tl-land"><span>{l.name}</span>{'ta' in l && l.ta && <span lang="ta" className="tiny">{l.ta}</span>}{'heroine' in l && l.heroine && <span className="tiny muted" lang={ta(l.heroine)}>{l.heroine}</span>}</th>
               {years.map(y => <td key={y}>{t.items.filter(i => i.land === l.id && i.year === y).sort((a, b) => a.order - b.order).map(i => {
@@ -582,3 +611,46 @@ function PasteReview({ books, onDone }: { books: Book[]; onDone: () => void }) {
   )
 }
 export async function storyTitle(id: string) { return (await getStory(id))?.title ?? id }
+
+// ================= A book you are making =================
+/** A collection or novel as a book: its stories (or chapters) numbered in order, planned ones after, and open places up to the target. */
+export function BookPage({ projectId }: { projectId: string }) {
+  const [p, setP] = useState<Project | null | undefined>(undefined)
+  const [stories, setStories] = useState<Story[]>([])
+  const [partsBy, setPartsBy] = useState<Record<string, Part[]>>({})
+  const [err, setErr] = useState('')
+  useEffect(() => {
+    Promise.all([listProjects(), listStories()]).then(async ([ps, ss]) => {
+      const x = ps.find(y => y.id === projectId) ?? null; setP(x); setStories(ss)
+      if (x) setPartsBy(Object.fromEntries(await Promise.all(x.storyIds.map(id => listParts(id).then(l => [id, l] as const, () => [id, [] as Part[]] as const)))))
+    }, e => setErr(msg(e)))
+  }, [projectId])
+  if (err) return <div className="wrap"><p className="error">{err}</p></div>
+  if (p === undefined) return <div className="wrap"><p className="muted">Opening…</p></div>
+  if (!p) return <div className="wrap"><p>This book isn't in your list.</p><a href="#/">Home</a></div>
+  const lang: 'ta' | 'en' = /english/i.test(p.lang ?? '') ? 'en' : 'ta'
+  const items = p.storyIds.map(id => stories.find(s => s.id === id)).filter(Boolean) as Story[]
+  const done = (s: Story) => ['finished', 'submitted', 'published'].includes(s.status)
+  const novel = p.kind === 'novel'
+  const chapters = novel ? (partsBy[p.storyIds[0]] ?? []).filter(x => x.kind === 'chapter' && !x.archived) : []
+  const rows = novel ? chapters.length : items.length + (p.planned?.length ?? 0)
+  const open = Math.max(0, p.target - rows)
+  return (
+    <div className="wrap tool-page book">
+      <nav className="crumbs"><a href="#/">Home</a> <span>›</span> <span lang={ta(p.title)}>{p.title}</span></nav>
+      <div className="row between"><div><span className="tag">{novel ? 'novel' : 'short story collection'}</span><h1 className="ptitle2" lang={ta(p.title)}>{p.title}</h1></div>
+        <a className="btn" href={`#/export/${encodeURIComponent(p.id)}`}>Manuscript</a></div>
+      {p.note && <p className="small muted">{p.note}</p>}
+      <p className="small"><strong>{novel ? `${chapters.length} of ${p.target} chapters` : `${items.filter(done).length} of ${p.target} stories finished`}</strong>{novel ? '' : ` · ${items.length} written or started, ${p.planned?.length ?? 0} planned, ${open} still open`}</p>
+      <ol className="toc-list">
+        {novel ? chapters.map(c => (
+          <li key={c.id}><a href={`#/s/${encodeURIComponent(p.storyIds[0])}/${encodeURIComponent(c.id)}`} lang={ta(c.title)}>{c.title}</a><span className="tiny muted">{c.words.toLocaleString()} words</span></li>
+        )) : items.map((s, i) => { const w = countParas(storyParas(partsBy[s.id] ?? [], lang)); return (
+          <li key={s.id}><a href={`#/s/${encodeURIComponent(s.id)}`} lang={ta(s.title)}>{s.title}</a>{i === 0 && <span className="tiny pill">title story</span>}<span className={`tiny pill s-${s.status}`}>{s.status}</span><span className="tiny muted">{partsBy[s.id] ? `${w.toLocaleString()} words` : ''}</span></li>) })}
+        {!novel && (p.planned ?? []).map((t, i) => <li key={'p' + i} className="planned"><span>{t}</span><span className="tiny pill">planned</span></li>)}
+        {Array.from({ length: open }, (_, i) => <li key={'o' + i} className="open"><span className="muted">{novel ? 'Chapter' : 'Story'} not chosen yet</span></li>)}
+      </ol>
+      <p className="tiny muted">{novel ? 'Each written chapter of the manuscript is a chapter of the book.' : 'Each story is one chapter of the book, in this order. Change the order, the target or the planned stories with Edit on its Home card.'}</p>
+    </div>
+  )
+}

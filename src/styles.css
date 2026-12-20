@@ -717,3 +717,9 @@ label.inl { display: inline-flex; align-items: center; gap: 6px; margin: 0; font
 .card.char p { margin: 0 }
 .note.clashes.slim { padding: 4px 10px }
 .characters .subh2 { margin: 0 }
+
+.toc-list { margin: 0; padding-left: 28px; display: grid; gap: 6px }
+.toc-list li { padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); display: flex; gap: 8px; align-items: center; flex-wrap: wrap }
+.toc-list li a { font-weight: 600 }
+.toc-list li.planned { border-style: dashed; background: transparent }
+.toc-list li.open { border-style: dotted; background: transparent }
