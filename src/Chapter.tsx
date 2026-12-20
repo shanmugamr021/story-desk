@@ -55,7 +55,9 @@ export function ChapterView({ story, part, sceneId, onSaved }: { story: Story; p
   const [err, setErr] = useState('')
   const base = useMemo(() => JSON.stringify(scenesOf(saved)), [saved])
   const dirty = title !== saved.title || JSON.stringify(scenes) !== base || !saved.scenes?.length || base !== JSON.stringify(saved.scenes)
-  useEffect(() => { dirtyRef.current = dirty && !!saved.scenes?.length }, [dirty, saved.scenes])
+  // Only your own edits hold you on the page; the automatic line joining alone doesn't.
+  const edited = title !== saved.title || JSON.stringify(scenes) !== base
+  useEffect(() => { dirtyRef.current = edited && !!saved.scenes?.length }, [edited, saved.scenes])
   useEffect(() => () => { dirtyRef.current = false }, [])
   useEffect(() => { localStorage.setItem('sd-lang', lang) }, [lang])
   useEffect(() => { if (sceneId) setTimeout(() => document.getElementById('scene-' + sceneId)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60) }, [sceneId])

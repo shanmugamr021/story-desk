@@ -32,7 +32,7 @@ export function unwrap(p: string): string {
 }
 
 export function textToRows(text: string): Row[] {
-  const paras = text.replace(/\r/g, '').split(/\n\s*\n/).map(p => unwrap(p.trim())).filter(p => p && !/^-{3,}$|^\*{3,}$/.test(p))
+  const paras = stripFrontMatter(text.replace(/\r/g, '')).split(/\n\s*\n/).map(p => unwrap(p.trim())).filter(p => p && !/^-{3,}$|^\*{3,}$/.test(p))
   const rows = paras.map(p => isTamilPara(p) ? { id: rid(), type: guessType(p), en: '', ta: p } : { id: rid(), type: guessType(p), en: p, ta: '' })
   return rows.length ? rows : [emptyRow()]
 }
@@ -57,3 +57,6 @@ export function pairTexts(en: string, ta: string): Row[] {
 export function scenesText(l: Scene[], lang: 'en' | 'ta' | 'both' = 'both'): string {
   return l.map(s => [`## ${s.title}`, ...s.rows.map(r => lang === 'en' ? r.en || r.ta : lang === 'ta' ? r.ta || r.en : [r.en, r.ta].filter(Boolean).join('\n\n')).filter(Boolean)].join('\n\n')).join('\n\n')
 }
+
+/** Removes a file's header block (--- title: ... ---) so it doesn't show up as story text. */
+export function stripFrontMatter(t: string): string { return t.replace(/^\s*---\s*\n[\s\S]*?\n---\s*\n/, '') }
