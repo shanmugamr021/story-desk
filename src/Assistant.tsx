@@ -234,7 +234,7 @@ export function StoryAssistant({ story, parts, cur, onChanged, onClose }: { stor
         {msgs === null && <p className="muted">Loading the chat…</p>}
         {msgs?.length === 0 && <p className="muted small">Ask anything about {story.title}: "Plan this as a novel in 24 chapters", "Swap chapters 3 and 4", "Rewrite chapter 2 with more tension", "What is weak in this chapter?"</p>}
         {msgs?.map(m => (
-          <div key={m.id} className={`ai-msg ${m.role}`}>
+          <div key={m.id} className={`ai-msg ${m.role === 'user' ? 'me' : 'claude'}`}>
             <div className="ai-text">{m.text}</div>
             {m.proposals?.map((p, i) => {
               const d = describe(p), st = m.done?.[i]
