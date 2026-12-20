@@ -27,6 +27,18 @@ addEventListener('message', e => {
     subs.forEach(f => f())
     return
   }
+  if (d.format === 'story-desk-context' || d.format === 'story-desk-proposals') {
+    const src = e.source as Window, origin = e.origin
+    const reply = (m: object) => { try { src.postMessage({ ...m, requestId: d.requestId }, origin) } catch { /* closed */ } }
+    if (!link || link.win.closed) { link = { win: src, origin }; subs.forEach(f => f()) }
+    import('./chatBridge').then(async b => {
+      try {
+        if (d.format === 'story-desk-context') reply({ format: 'story-desk-context-data', ...(await b.contextFor(typeof d.storyId === 'string' ? d.storyId : undefined)) })
+        else reply({ format: 'story-desk-proposals-ok', count: await b.deliver(d, 'tab') })
+      } catch (err) { reply({ format: d.format === 'story-desk-context' ? 'story-desk-context-data' : 'story-desk-proposals-ok', error: String((err as Error)?.message ?? err) }) }
+    })
+    return
+  }
   const w = typeof d.requestId === 'string' ? waiters.get(d.requestId) : undefined
   if (!w) return
   if (d.format === 'story-desk-progress') w.onProgress?.(Number(d.done) || 0, Number(d.total) || 0)

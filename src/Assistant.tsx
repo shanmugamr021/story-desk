@@ -3,18 +3,19 @@
 // Changes it suggests come as cards with Apply and Skip: nothing in the story changes until Apply.
 import { useEffect, useRef, useState } from 'react'
 import { takePendingAsk } from './askBus'
+import { buildContext } from './storyContext'
 import { askClaude, claudeLinked, onLinkChange, openedByTranslator } from './claudeLink'
 import { translatorUrl } from './config'
 import { addPart, reorder, savePart, setArchived, type Part, type Story } from './data'
 import { msg } from './Library'
 import { scenesOf, dirtyRef } from './Chapter'
-import { rid, scenesText, textToRows, textToScenes, emptyScene } from './scenes'
+import { rid, textToRows, textToScenes, emptyScene } from './scenes'
 import {
-  addChat, clearChat, getCheck, getPlan, listCharacters, listChat, listIssues, markProposal, saveCharacter, saveIssue, savePlan, clashes,
+  addChat, clearChat, getPlan, listCharacters, listChat, markProposal, saveCharacter, saveIssue, savePlan, clashes,
   type ChatMsg, type Proposal,
 } from './studio'
 
-type Mode = 'ask' | 'discuss' | 'plan' | 'play' | 'review'
+export type Mode = 'ask' | 'discuss' | 'plan' | 'play' | 'review'
 const MODES: { id: Mode; label: string; hint: string }[] = [
   { id: 'ask', label: 'Ask', hint: 'Ask anything about the story, its people, its issues and pending items. Claude reads the whole story.' },
   { id: 'discuss', label: 'Discuss', hint: 'Talk about the story, its shape and its people. Ask for any change.' },
@@ -23,13 +24,13 @@ const MODES: { id: Mode; label: string; hint: string }[] = [
   { id: 'review', label: 'Review chapter', hint: 'Claude reads the open chapter closely and lists issues to fix.' },
 ]
 
-const ROLE = `You are the Story Assistant inside Story Desk: a senior novel editor and co-writer working with Shan, a Tamil novelist who writes in English and Tamil and wants to write a timeless masterpiece.
+export const ROLE = `You are the Story Assistant inside Story Desk: a senior novel editor and co-writer working with Shan, a Tamil novelist who writes in English and Tamil and wants to write a timeless masterpiece.
 Hold a high bar. Be candid and specific, never flattering. Ground every point in the story text you are given; say so when you need a chapter you have not seen.
 Keep names exactly as written. In Tamil script, Shanmathi is ஷண்மதி and Thanjai Prakash is தஞ்சை ப்ரகாஷ்.
 Every character must be unique across all of Shan's stories: point out when a new or existing character's name, look or traits repeat another's.
 Answer in the language Shan writes in (English by default, Tamil if he writes Tamil).`
 
-const MODE_RULES: Record<Mode, string> = {
+export const MODE_RULES: Record<Mode, string> = {
   ask: 'Shan is asking about his own story, often after a break, to get back into it. Answer from the full story text, plan, issues and pending items given below: what happens, who is who, where threads stand, why an issue matters and how it could be fixed. Quote or point to the chapter when useful. Be clear and direct. Do not propose changes unless he asks for one; then use proposals as usual.',
   discuss: 'Discuss what Shan asks. When he asks for a change to the story, propose it as one or more proposals.',
   plan: 'This is pre-production. Help shape the premise, central conflict, characters, themes, point of view, structure and the chapter-by-chapter outline. Ask one sharp question at a time when something important is undecided. When the plan is ready, propose set_plan with the whole plan text (Markdown headings), and outline_to_chapters for chapters that do not exist yet.',
@@ -37,7 +38,7 @@ const MODE_RULES: Record<Mode, string> = {
   review: 'Review the open chapter closely as a demanding editor: plot logic, continuity with the plan and earlier chapters, character consistency, pacing, scene purpose, dialogue, language. Reply with a short verdict, then propose each concrete problem as an add_issue with chapter_id set.',
 }
 
-const FORMAT = `Reply with only a JSON object: {"reply": string, "proposals": [ ... ]}.
+export const FORMAT = `Reply with only a JSON object: {"reply": string, "proposals": [ ... ]}.
 "reply" is your message to Shan (plain text, short paragraphs, no Markdown tables).
 "proposals" is a list (often empty) of changes for Shan to apply or skip. Allowed proposals:
 {"type":"add_chapter","title":string,"summary":string,"after_chapter_id":string?}
@@ -72,6 +73,7 @@ export function StoryAssistant({ story, parts, cur, onChanged, onClose }: { stor
   useEffect(() => onLinkChange(() => setLinked(claudeLinked())), [])
   useEffect(() => { const t = setInterval(() => setLinked(claudeLinked()), 3000); return () => clearInterval(t) }, [])
   useEffect(() => { listChat(story.id).then(setMsgs, e => { setErr(msg(e)); setMsgs([]) }) }, [story.id])
+  useEffect(() => { const f = () => listChat(story.id).then(setMsgs, () => {}); addEventListener('sd-chat-reload', f); return () => removeEventListener('sd-chat-reload', f) }, [story.id])
   useEffect(() => { localStorage.setItem('sd-ai-mode', mode) }, [mode])
   const box = useRef<HTMLTextAreaElement>(null)
   useEffect(() => {
@@ -82,28 +84,9 @@ export function StoryAssistant({ story, parts, cur, onChanged, onClose }: { stor
   }, [])
   useEffect(() => { end.current?.scrollIntoView({ block: 'end' }) }, [msgs, busy])
 
-  const chapters = parts.filter(p => p.kind === 'chapter' && !p.archived)
   const needChapter = (mode === 'play' || mode === 'review') && cur?.kind !== 'chapter'
 
-  async function context(): Promise<string> {
-    const [plan, issues, chars] = await Promise.all([getPlan(story.id), listIssues(story.id), listCharacters()])
-    const mine = chars.filter(c => c.storyIds.includes(story.id)), others = chars.filter(c => !c.storyIds.includes(story.id))
-    const list = chapters.map((p, i) => {
-      const sc = scenesOf(p)
-      const opening = cut(scenesText(sc, 'en').replace(/^## .*$/gm, '').replace(/\s+/g, ' ').trim(), 350)
-      return `${i + 1}. [chapter_id ${p.id}] ${p.title} (${p.words} words; scenes: ${sc.map(s => s.title).join(' | ')})${p.summary ? `\n   Summary: ${p.summary}` : ''}\n   Opens: ${opening}`
-    }).join('\n')
-    const whole = mode === 'ask' ? `\n\nFULL STORY TEXT (all chapters in order, English or Tamil where no English):\n${cut(chapters.map((p, i) => `=== CHAPTER ${i + 1} [chapter_id ${p.id}] ${p.title} ===\n${scenesText(scenesOf(p), 'en')}`).join('\n\n'), 180000)}` : ''
-    const check = mode === 'ask' ? await getCheck(story.id).catch(() => null) : null
-    const pend = check ? `\n\nPENDING ITEMS FROM THE LAST SYNC:\n${check.items.filter(i => i.state === 'pending').map(i => `- [${i.type}] ${i.title}: ${cut(i.detail ?? '', 400)}`).join('\n') || '(none)'}` : ''
-    const open = cur?.kind === 'chapter' && mode !== 'ask' ? `\n\nOPEN CHAPTER [chapter_id ${cur.id}] ${cur.title}, full text (English and Tamil rows; "## " starts a scene):\n${cut(scenesText(scenesOf(cur), 'both'), 90000)}` : ''
-    return `STORY: ${story.title} (${story.kind}${story.lang ? ', ' + story.lang : ''}, status ${story.status})${story.summary ? `\nSummary: ${story.summary}` : ''}${story.state ? `\nWhere it stands: ${story.state}` : ''}
-\nSTORY PLAN:\n${plan.text ? cut(plan.text, 25000) : '(no plan yet)'}
-\nCHAPTERS (in order):\n${list || '(no chapters yet)'}${open}${whole}${pend}
-\nOPEN ISSUES:\n${issues.filter(i => i.status === 'open').slice(0, 60).map(i => `- [${i.kind}] ${i.title}${i.chapterId ? ` (chapter_id ${i.chapterId})` : ''}`).join('\n') || '(none)'}
-\nCHARACTERS IN THIS STORY:\n${mine.map(c => `- [character_id ${c.id}] ${c.name}${c.role ? `, ${c.role}` : ''}${c.look ? `. Look: ${c.look}` : ''}${c.traits ? `. Traits: ${c.traits}` : ''}`).join('\n') || '(none recorded yet)'}
-\nCHARACTER NAMES IN SHAN'S OTHER STORIES (keep new characters distinct from these):\n${others.map(c => c.name).join(', ') || '(none)'}`
-  }
+  const context = () => buildContext(story, parts, mode, cur)
 
   async function send() {
     const t = text.trim()

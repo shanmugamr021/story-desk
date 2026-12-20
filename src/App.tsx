@@ -28,6 +28,14 @@ export function App() {
   const [err, setErr] = useState('')
   const r = useRoute()
   useEffect(() => watchUser(setUser), [])
+  // An answer sent from the Claude chat page by link lands in the story's Story Assistant once you're signed in.
+  const [inNote, setInNote] = useState('')
+  useEffect(() => {
+    if (!user) return
+    import('./chatBridge').then(b => b.takeLinkIn().then(x => x && b.deliver(x, 'link').then(
+      n => setInNote(n ? `Your Claude chat sent ${n} change${n === 1 ? '' : 's'}. Check ${n === 1 ? 'it' : 'them'} in the Story Assistant and press Apply.` : 'Your Claude chat answer is in the Story Assistant.'),
+      e => setInNote(String(e?.message ?? e)))))
+  }, [user])
   if (!configured) return <Shell><div className="center card"><h1>Story Desk</h1><p>This app is not connected to its Firebase project yet.</p></div></Shell>
   if (user === undefined) return <Shell><p className="center muted">Opening…</p></Shell>
   if (!user) return (
@@ -42,6 +50,7 @@ export function App() {
   )
   return (
     <Shell user={user}>
+      {inNote && <p className="note slim innote">{inNote} <button className="link" onClick={() => setInNote('')}>Hide</button></p>}
       {r.inbox ? <InboxPage /> : r.news ? <WhatsNew /> : r.books ? <BooksPage /> : r.chars ? <CharactersPage key={r.story ?? ''} storyId={r.story} /> : r.story ? <StoryPage id={r.story} partId={r.part} sceneId={r.scene} /> : r.lib ? <Library /> : <Home />}
     </Shell>
   )

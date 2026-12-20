@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Story Desk translator</title>
+<title>Story Desk chat and translator</title>
 <meta name="claude:search" content="A small tool that translates story paragraphs between English and Tamil with Claude. You paste the rows copied from the Story Desk writing app, press Translate, check the pairs side by side, and copy the result back. It also translates any plain text you paste. A two-column English and Tamil translation desk.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+Tamil:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,700&display=swap" rel="stylesheet">
@@ -36,12 +36,37 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
 #status{min-height:1.5em}
 .err{color:var(--acc)}
 @media(max-width:760px){.grid,.pair{grid-template-columns:minmax(0,1fr)}}
+.chat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:18px 0}
+.chat h2{font-size:22px;margin:0 0 4px}
+.chat select{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 10px;max-width:100%}
+.modes{display:flex;gap:6px;flex-wrap:wrap}.modes button[aria-pressed=true]{background:var(--acc2);border-color:var(--acc2);color:light-dark(#fff,#0d1b1a);font-weight:700}
+.log{display:grid;gap:10px;margin:12px 0;max-height:60vh;overflow:auto}
+.m{padding:10px 12px;border-radius:12px;white-space:pre-wrap;line-height:1.5}
+.m.me{background:light-dark(#efe6d8,#2b241d);justify-self:end;max-width:90%}
+.m.cl{border:1px solid var(--line)}
+.m.err{color:var(--acc)}
+.chg{margin:8px 0 0;padding-left:20px;font-size:15px}
+.send{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:8px}
+.sent{font-size:14px;color:var(--mute)}
+#ctxstate{font-size:14px;color:var(--mute)}
 </style>
 </head>
 <body>
 <main>
-<h1>Story Desk translator <span>மொழிபெயர்ப்பு</span></h1>
-<p class="mute">English ⇄ Tamil with Claude, on your own Claude plan. Nothing is saved here.</p>
+<h1>Story Desk chat <span>கதை</span></h1>
+<p class="mute">Talk about your stories with Claude, here or in the Claude app on your phone. Changes go to Story Desk with Send, where you Apply or Skip each one.</p>
+
+<section class="chat" aria-label="Story chat">
+<div class="bar"><select id="story" aria-label="Story"><option value="">Pick a story</option></select>
+<div class="modes" role="group" aria-label="Mode"><button data-m="ask" aria-pressed="true">Ask</button><button data-m="discuss">Discuss</button><button data-m="plan">Plan</button></div></div>
+<p id="ctxstate"></p>
+<div id="log" class="log"></div>
+<form id="f"><textarea id="q" rows="3" placeholder="Ask about the story, or ask for a change"></textarea>
+<div class="bar"><button id="ask" class="main">Send to Claude</button><button type="button" id="clearchat">Clear chat</button><label><input type="checkbox" id="careful2"> Careful (slower, best model)</label></div></form>
+</section>
+
+<h2 style="font-size:24px;margin:28px 0 4px">Translator <span lang="ta" style="color:var(--acc)">மொழிபெயர்ப்பு</span></h2>
+<p class="mute small">English ⇄ Tamil with Claude, on your own Claude plan.</p>
 
 <div class="grid">
 <section class="step">
@@ -223,7 +248,7 @@ addEventListener('message', e => {
   const d = e.data || {}
   const reply = msg => { try { e.source.postMessage(msg, SD) } catch {} }
   if (d.format === 'story-desk-hello') { reply({ format: 'claude-translator-ready', ok: !!sample }); return }
-  if (d.format === 'story-desk-ack') { acked = true; clearTimeout(waitT); linkState.textContent = 'Linked. Use the Story Desk tab this page opened, and keep this tab open.'; return }
+  if (d.format === 'story-desk-ack') { sdWin = e.source; acked = true; clearTimeout(waitT); linkState.textContent = 'Linked. Use the Story Desk tab this page opened, and keep this tab open.'; return }
   if (d.format === 'story-desk-ask' && typeof d.prompt === 'string') {
     queue = queue.then(async () => {
       if (!sample) { reply({ format: 'story-desk-answer', requestId: d.requestId, error: 'Claude is not available on the translator page.' }); return }
@@ -258,6 +283,126 @@ addEventListener('message', e => {
     }
   })
 })
+
+// ---- Story chat: works here or in the Claude app; reads the story from a linked Story Desk tab, or from what it kept last time.
+const SDAPP = SD + '/story-desk/'
+let sdWin = null, mode = 'ask', stories = [], ctx = null, prompts = null, chatLog = [], busy2 = false, store = null, uid = null
+const ctxState = $('ctxstate'), sel = $('story'), log = $('log'), q = $('q')
+const pendingCtx = new Map()
+Promise.all([claude.use('db'), claude.use('user')]).then(async ([db, user]) => {
+  if (!db || !user) return
+  try { uid = await user.id() } catch {}
+  if (!uid) return
+  store = db
+  try { const l = await db.doc(`data/users/${uid}/meta/stories`).get(); if (l.exists) { const v = l.data(); stories = v.list || []; prompts = v.prompts || prompts; fillStories() } } catch {}
+  refresh()
+})
+function fillStories() {
+  const cur = sel.value || localStorage.getItem('sdchat-story') || ''
+  sel.replaceChildren(new Option('Pick a story', ''))
+  for (const s of stories) sel.append(new Option(s.title, s.id))
+  if (stories.some(s => s.id === cur)) sel.value = cur
+}
+function askTab(format, extra, ms) {
+  return new Promise(res => {
+    if (!sdWin || sdWin.closed) return res(null)
+    const requestId = Math.random().toString(36).slice(2)
+    const t = setTimeout(() => { pendingCtx.delete(requestId); res(null) }, ms)
+    pendingCtx.set(requestId, v => { clearTimeout(t); res(v) })
+    try { sdWin.postMessage({ format, requestId, ...extra }, SD) } catch { clearTimeout(t); res(null) }
+  })
+}
+addEventListener('message', e => {
+  if (e.origin !== SD || !e.source) return
+  const d = e.data || {}
+  if (d.format === 'story-desk-hello' || d.format === 'story-desk-ack') { sdWin = e.source; setTimeout(refresh, 50) }
+  if ((d.format === 'story-desk-context-data' || d.format === 'story-desk-proposals-ok') && pendingCtx.has(d.requestId)) { pendingCtx.get(d.requestId)(d); pendingCtx.delete(d.requestId) }
+})
+async function refresh() {
+  const sid = sel.value
+  const fresh = await askTab('story-desk-context', { storyId: sid || undefined }, 6000)
+  if (fresh && !fresh.error) {
+    stories = fresh.stories || stories; prompts = fresh.prompts || prompts; fillStories()
+    if (store && uid) { try { await store.doc(`data/users/${uid}/meta/stories`).set({ list: stories, prompts, at: Date.now() }) } catch {} }
+    if (sid && fresh.context) {
+      ctx = { text: fresh.context, at: Date.now() }
+      if (store && uid) { try { await store.doc(`data/users/${uid}/stories/${sid}`).set({ text: fresh.context.slice(0, 300000), at: ctx.at }) } catch {} }
+    }
+  } else if (sid && store && uid) {
+    try { const d = await store.doc(`data/users/${uid}/stories/${sid}`).get(); ctx = d.exists ? d.data() : null } catch { ctx = null }
+  } else if (!sid) ctx = null
+  showState(!!(fresh && !fresh.error))
+}
+function showState(live) {
+  if (!stories.length) { ctxState.textContent = 'To start, open Story Desk once from the button below, so this page can see your stories. After that it works here and in the Claude app.'; return }
+  if (!sel.value) { ctxState.textContent = 'Pick a story.'; return }
+  ctxState.textContent = live ? 'Reading the story from your open Story Desk tab.' : ctx ? `Using the story as it was on ${new Date(ctx.at).toLocaleString()}. Open Story Desk from this page to refresh it.` : 'This page has not seen this story yet. Open Story Desk from the button below once, with this story picked.'
+}
+sel.onchange = () => { localStorage.setItem('sdchat-story', sel.value); chatLog = loadLog(); drawLog(); refresh() }
+document.querySelectorAll('.modes button').forEach(b => b.onclick = e => { e.preventDefault(); mode = b.dataset.m; document.querySelectorAll('.modes button').forEach(x => x.setAttribute('aria-pressed', String(x === b))) })
+const logKey = () => 'sdchat-log-' + sel.value
+const loadLog = () => { try { return JSON.parse(localStorage.getItem(logKey()) || '[]') } catch { return [] } }
+const keepLog = () => { try { localStorage.setItem(logKey(), JSON.stringify(chatLog.slice(-30))) } catch {} }
+function addMsg(cls, text) { const d = document.createElement('div'); d.className = 'm ' + cls; d.textContent = text; log.append(d); log.scrollTop = log.scrollHeight; return d }
+const describe = p => {
+  const t = p.type
+  return t === 'add_chapter' ? `Add chapter: ${p.title}` : t === 'outline_to_chapters' ? `Make ${(p.chapters || []).length} chapters from the outline` : t === 'rename_chapter' ? `Rename a chapter to ${p.title}` : t === 'move_chapter' ? `Move a chapter to position ${p.position}` :
+    t === 'rewrite_chapter' ? `Rewrite a chapter${p.why ? ': ' + p.why : ''}` : t === 'add_scene' ? `Add scene: ${p.title}` : t === 'archive_chapter' ? 'Move a chapter to the archive' : t === 'set_plan' ? 'Replace the story plan' :
+    t === 'add_issue' ? `Add issue: ${p.title}` : t === 'add_character' ? `Add character: ${p.name}` : t === 'update_character' ? `Update a character${p.name ? ': ' + p.name : ''}` : t
+}
+function drawAnswer(m) {
+  const d = addMsg('cl', m.text)
+  if (!m.proposals || !m.proposals.length) return
+  const ul = document.createElement('ul'); ul.className = 'chg'
+  for (const p of m.proposals) { const li = document.createElement('li'); li.textContent = describe(p); ul.append(li) }
+  const bar = document.createElement('div'); bar.className = 'send'
+  const b = document.createElement('button'); b.className = 'main'; b.type = 'button'; b.textContent = 'Send to Story Desk'
+  const s = document.createElement('span'); s.className = 'sent'
+  b.onclick = () => sendToSD(m, b, s)
+  bar.append(b, s); d.append(ul, bar)
+}
+function drawLog() { log.replaceChildren(); for (const m of chatLog) m.who === 'me' ? addMsg('me', m.text) : drawAnswer(m) }
+async function gz64(text) {
+  const st = new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))
+  const b = new Uint8Array(await new Response(st).arrayBuffer()); let bin = ''
+  for (const x of b) bin += String.fromCharCode(x)
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+}
+async function sendToSD(m, b, s) {
+  b.disabled = true
+  const msg = { storyId: sel.value, question: m.q, reply: m.text, proposals: m.proposals, mode: m.mode }
+  const ok = await askTab('story-desk-proposals', msg, 2500)
+  if (ok && !ok.error) { s.textContent = 'Sent to your Story Desk tab. Press Apply there on each change.'; try { sdWin.focus() } catch {} return }
+  const data = await gz64(JSON.stringify({ format: 'story-desk-proposals', ...msg }))
+  let w = null
+  try { w = window.open(SDAPP + '?in=' + data + '#/s/' + encodeURIComponent(sel.value), 'story-desk-linked') } catch {}
+  if (!w) { b.disabled = false; s.textContent = 'Your browser blocked the new tab. Allow pop-ups, then press Send again.'; return }
+  s.textContent = 'Opened Story Desk with these changes. Press Apply there on each one.'
+}
+$('clearchat').onclick = () => { chatLog = []; keepLog(); drawLog() }
+$('f').onsubmit = async e => {
+  e.preventDefault()
+  const text = q.value.trim()
+  if (!text || busy2) return
+  if (!sample) { addMsg('cl err', 'Claude is not available in this view. Open this page in Claude.'); return }
+  if (!sel.value) { addMsg('cl err', 'Pick a story first.'); return }
+  if (!ctx || !prompts) await refresh()
+  if (!ctx || !prompts) { addMsg('cl err', 'This page has not seen this story yet. Open Story Desk from the button below once, then try again.'); return }
+  busy2 = true; $('ask').disabled = true
+  chatLog.push({ who: 'me', text }); addMsg('me', text); q.value = ''; keepLog()
+  const wait = addMsg('cl', 'Thinking… Claude reads the whole story, so this takes a little while.')
+  try {
+    const turns = chatLog.slice(-12, -1).map(x => `${x.who === 'me' ? 'SHAN' : 'ASSISTANT'}: ${String(x.text).slice(0, 4000)}`).join('\n\n')
+    const label = { ask: 'Ask', discuss: 'Discuss', plan: 'Plan' }[mode]
+    const v = await sample.json(`${prompts.role}\n\nMODE: ${label}. ${prompts.rules[mode]}\n\n${ctx.text}\n\nCONVERSATION SO FAR (latest last):\n${turns}\n\nSHAN: ${text}\n\n${prompts.format}`.slice(0, 400000), { modelTier: $('careful2').checked ? 'complex' : 'default', cache: false })
+    wait.remove()
+    const m = { who: 'claude', q: text, mode, text: v && typeof v.reply === 'string' && v.reply.trim() ? v.reply.trim() : 'Here is what I would change.', proposals: v && Array.isArray(v.proposals) ? v.proposals.slice(0, 12) : [] }
+    chatLog.push(m); keepLog(); drawAnswer(m)
+  } catch (err) { wait.remove(); addMsg('cl err', errText(err)) }
+  finally { busy2 = false; $('ask').disabled = false }
+}
+q.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('f').requestSubmit() } })
+chatLog = loadLog(); drawLog(); showState(false)
 stop.onclick = () => ctl && ctl.abort()
 copyBtn.onclick = () => {
   navigator.clipboard.writeText(out.value).then(() => { $('copied').textContent = 'Copied.' },

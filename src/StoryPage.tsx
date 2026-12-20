@@ -37,7 +37,7 @@ export function StoryPage({ id, partId, sceneId }: { id: string; partId?: string
   // On a phone the assistant covers the page, so it starts closed there.
   const [ai, setAi] = useState(() => { try { return innerWidth > 820 && !!localStorage.getItem('sd-ai-open') } catch { return false } })
   const toggleAi = (v: boolean) => { setAi(v); try { localStorage.setItem('sd-ai-open', v ? '1' : '') } catch { /* private mode */ } }
-  useEffect(() => { const f = () => toggleAi(true); addEventListener('sd-ask', f); return () => removeEventListener('sd-ask', f) }, [])
+  useEffect(() => { const f = () => toggleAi(true); addEventListener('sd-ask', f); addEventListener('sd-open-ai', f); return () => { removeEventListener('sd-ask', f); removeEventListener('sd-open-ai', f) } }, [])
 
   if (err) return <div className="wrap"><p className="error">{err}</p><a href="#/stories">Back to the library</a></div>
   if (story === undefined) return <div className="wrap"><p className="muted">Opening…</p></div>
