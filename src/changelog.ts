@@ -1,6 +1,9 @@
 // What changed in Story Desk, newest first. Add an entry with each release; the footer shows the top version.
 export interface Release { version: string; date: string; title: string; items: string[] }
 export const RELEASES: Release[] = [
+  { version: '1.11', date: '2026-12-20', title: 'Pictures in the page', items: [
+    'A picture you upload for a scene now shows at the start of that scene in Read and Write, like an illustration in a printed book. Click it to see it larger.',
+  ] },
   { version: '1.10', date: '2026-12-20', title: 'Inbox for roleplay chapters', items: [
     'An Inbox page: chapters your Story writing chat saves to the "00 Story Desk inbox" folder in Drive come in here to accept into the right story or skip.',
     'Accepting adds new scenes, replaces the chapter or makes a new chapter, keeps the old text under Versions and logs it in History.',

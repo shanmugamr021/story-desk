@@ -8,7 +8,7 @@ import { msg } from './Library'
 import { emptyRow, emptyScene, isTamilPara, rid, ROW_TYPES, rowWords, sceneWords, scenesText, scenesWords, textToScenes, unwrap, type Row, type RowType, type Scene } from './scenes'
 import { translatorUrl } from './config'
 import { ArtPanel } from './Art'
-import { listCharacters } from './studio'
+import { listCharacters, listImages, type Img } from './studio'
 import { claudeLinked, openedByTranslator, translateViaClaude } from './claudeLink'
 import { diff, download, fmtTime, safeName } from './util'
 
@@ -36,6 +36,11 @@ export function ChapterView({ story, part, sceneId, onSaved }: { story: Story; p
   const [noteOff, setNoteOff] = useState(false)
   const [focus, setFocus] = useState(false)
   const [art, setArt] = useState<Scene | null>(null)
+  // Uploaded pictures for this chapter's scenes, newest first, shown like illustrations in a printed book.
+  const [pics, setPics] = useState<Img[]>([])
+  useEffect(() => { if (!art) listImages({ storyId: story.id }).then(l => setPics(l.filter(i => i.chapterId === part.id && i.kind === 'upload')), () => {}) }, [story.id, part.id, art])
+  const [zoom, setZoom] = useState<Img | null>(null)
+  const picFor = (sid?: string) => pics.filter(i => (sid ? i.sceneId === sid : !i.sceneId))
   const [cast, setCast] = useState('')
   useEffect(() => { if (art && !cast) listCharacters().then(l => setCast(l.filter(c => c.storyIds.includes(story.id)).map(c => `${c.name}${c.look ? ': ' + c.look : ''}`).join('; ') || ' '), () => {}) }, [art, cast, story.id])
   useEffect(() => { document.body.classList.toggle('sd-focus', focus); return () => document.body.classList.remove('sd-focus') }, [focus])
@@ -158,6 +163,7 @@ export function ChapterView({ story, part, sceneId, onSaved }: { story: Story; p
           {saved.scenes?.length && base !== JSON.stringify(saved.scenes) && !noteOff ? <p className="note slim">I joined lines that were broken in the middle of sentences. Save to keep it. <button className="link" onClick={() => setNoteOff(true)}>Hide</button></p> : null}
           {scenes.map((s, si) => (
             <section key={s.id} id={'scene-' + s.id} className={`scene ${folded.has(s.id) ? 'folded' : ''}`}>
+              {!folded.has(s.id) && picFor(s.id)[0] && <Illustration img={picFor(s.id)[0]} more={picFor(s.id).length - 1} small onOpen={() => setArt(s)} />}
               <header className="scene-h">
                 <button className="fold" title={folded.has(s.id) ? 'Show this scene' : 'Fold this scene'} aria-expanded={!folded.has(s.id)} onClick={() => fold(s.id)}>{folded.has(s.id) ? '▸' : '▾'}</button>
                 <input className="stitle" value={s.title} onChange={e => setScene(s.id, x => ({ ...x, title: e.target.value }))} aria-label="Scene title" lang={isTamilPara(s.title) ? 'ta' : undefined} />
@@ -218,15 +224,18 @@ export function ChapterView({ story, part, sceneId, onSaved }: { story: Story; p
         </div>
       )}
 
+      {zoom && <div className="lightbox" role="dialog" aria-label={zoom.title} onClick={() => setZoom(null)}><img src={zoom.data} alt={zoom.title} /></div>}
       {art && <ArtPanel target={{ kind: 'scene', storyId: story.id, chapterId: part.id, sceneId: art.id, title: art.title, text: scenesText([art], 'en'), cast: cast.trim() }} onClose={() => setArt(null)} />}
 
       {tab === 'read' && (
         <article className={`reader ${lang === 'ta' ? 'ta' : ''}`}>
           <h1 lang={isTamilPara(title) ? 'ta' : undefined}>{title}</h1>
+          {picFor()[0] && <Illustration img={picFor()[0]} onOpen={() => setZoom(picFor()[0])} />}
           <p className="meta">{words.toLocaleString()} words · <button className="link" onClick={() => exp('doc', lang)}>Word file</button> · <button className="link" onClick={() => exp('txt', lang)}>Text file</button></p>
           {scenes.map(s => (
             <section key={s.id} id={'scene-' + s.id}>
               {!(scenes.length === 1 && s.title.trim() === title.trim()) && <h2 lang={isTamilPara(s.title) ? 'ta' : undefined}>{s.title}</h2>}
+              {picFor(s.id)[0] && <Illustration img={picFor(s.id)[0]} onOpen={() => setZoom(picFor(s.id)[0])} />}
               {s.rows.map(r => lang === 'both' && r.en && r.ta
                 ? <div key={r.id} className="pairread"><p>{r.en}</p><p lang="ta">{r.ta}</p></div>
                 : <p key={r.id} lang={(lang === 'ta' ? r.ta || r.en : r.en || r.ta) === r.ta ? 'ta' : undefined}>{lang === 'ta' ? r.ta || r.en : r.en || r.ta}</p>)}
@@ -255,6 +264,16 @@ function Cell({ value, lang, onChange, onEnter }: { value: string; lang: 'en' | 
   useEffect(() => { const t = ref.current; if (t) { t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px' } }, [value])
   return <textarea ref={ref} rows={1} className={`cell ${lang}`} lang={lang} value={value} placeholder={lang === 'en' ? 'English' : 'தமிழ்'} spellCheck={lang === 'en'}
     onChange={e => onChange(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); onEnter() } }} />
+}
+
+/** A picture set into the page like a book illustration. */
+function Illustration({ img, more = 0, small, onOpen }: { img: Img; more?: number; small?: boolean; onOpen: () => void }) {
+  return (
+    <figure className={`illus ${small ? 'small' : ''}`}>
+      <button className="illus-img" onClick={onOpen} title={small ? 'Open the images for this scene' : 'See it larger'}><img src={img.data} alt={img.title} loading="lazy" /></button>
+      {(img.title || more > 0) && <figcaption>{img.title}{more > 0 ? ` · ${more} more in 🖼` : ''}</figcaption>}
+    </figure>
+  )
 }
 
 function ChapterVersions({ story, part, now, onRestore }: { story: Story; part: Part; now: string; onRestore: (v: Version) => void }) {
