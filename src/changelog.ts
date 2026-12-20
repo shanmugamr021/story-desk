@@ -1,6 +1,14 @@
 // What changed in Story Desk, newest first. Add an entry with each release; the footer shows the top version.
 export interface Release { version: string; date: string; title: string; items: string[] }
 export const RELEASES: Release[] = [
+  { version: '1.15', date: '2026-12-20', title: 'Catch me up', items: [
+    'Each story opens with Catch me up: the story so far, where each person stands, open threads, where you left off and the next step. Claude writes it on request and with every Sync story.',
+    'It also lists what changed since your last visit.',
+    'A new Ask mode in the Story Assistant reads the whole story, its issues and pending items to answer your questions.',
+    'Ask in chat on any issue or sync item puts it straight into the Story Assistant.',
+    'Books open in a popup to edit, and Add book uses the same popup.',
+    'An optional cover lookup key for Google Books, kept only in your browser.',
+  ] },
   { version: '1.14', date: '2026-12-20', title: 'Import from Bookmory', items: [
     'Import from Bookmory on the Books page takes a Bookmory CSV export (or a books JSON) from Drive or this computer.',
     'You see every new book and every change before it saves; matching books are updated, new ones added, covers and notes kept.',

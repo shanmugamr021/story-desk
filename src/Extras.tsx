@@ -9,10 +9,11 @@ import { scenesText, textToScenes, type Scene } from './scenes'
 import { scenesOf } from './Chapter'
 import { applyImport, listBookVersions, parseBooks, planImport, restoreBooks, type BookVersion, type Plan as ImportPlan } from './bookImport'
 import { pickDataFile } from './drive'
+import { askInChat } from './askBus'
 import {
-  BOOK_STATUSES, deleteBook, listBooks, saveBook, setBookCover, findCover, shrinkCover, type Book,
+  BOOK_STATUSES, deleteBook, listBooks, saveBook, setBookCover, findCover, shrinkCover, coverKey, setCoverKey, type Book,
   clashes, deleteCharacter, deleteIssue, getPlan, ISSUE_KINDS, listCharacters, listIssues, saveCharacter, saveIssue, savePlan,
-  getCheck, saveCheck, listPlanVersions, type Fix, type PlanVersion, type CheckItem, type StoryCheck,
+  getCheck, saveCheck, getCatchUp, saveCatchUp, CATCHUP_ASK, type CatchUp, listPlanVersions, type Fix, type PlanVersion, type CheckItem, type StoryCheck,
   type Character, type Issue, type Plan,
 } from './studio'
 
@@ -47,15 +48,17 @@ export function PlanView({ story, parts }: { story: Story; parts: Part[] }) {
 2. List the most important ISSUES (concrete problems: plot holes, continuity, character consistency, pacing, language) and SUGGESTIONS (ideas that would make the story stronger: deeper emotion, sharper scenes, stronger themes, richer Tamil texture), each specific and tied to a chapter where it applies. At most 25 items, most important first, with a good mix of both. Do not repeat open issues he already has.
    For every item, keep the problem in "detail" and give one to three different concrete ways to fix or do it in "fixes", each with a short title and a few sentences on exactly what to change.
 Be candid and specific; do not flatter.
+3. ${CATCHUP_ASK}
 
 STORY: ${story.title}${story.summary ? ` — ${story.summary}` : ''}
 CURRENT PLAN:\n${plan.text || '(none yet)'}
 OPEN ISSUES HE ALREADY HAS:\n${issues.filter(i => i.status === 'open').map(i => '- ' + i.title).join('\n') || '(none)'}
 STORY TEXT (English, or Tamil where no English exists):${body}
 
-Reply with only a JSON object: {"plan": string, "items": [{"type": "issue" | "suggestion", "title": string, "detail": string, "kind": "plot|continuity|character|pacing|language|research|other", "chapter_id": string?, "fixes": [{"title": string, "how": string}]}]}. Use only chapter_id values given above.`
+Reply with only a JSON object: {"plan": string, "catchup": string, "items": [{"type": "issue" | "suggestion", "title": string, "detail": string, "kind": "plot|continuity|character|pacing|language|research|other", "chapter_id": string?, "fixes": [{"title": string, "how": string}]}]}. Use only chapter_id values given above.`
       const { value } = await askClaude(prompt, { json: true, careful })
-      const v = (value ?? {}) as { plan?: unknown; items?: unknown }
+      const v = (value ?? {}) as { plan?: unknown; items?: unknown; catchup?: unknown }
+      if (typeof v.catchup === 'string' && v.catchup.trim()) await saveCatchUp(story.id, v.catchup.trim())
       const items: CheckItem[] = (Array.isArray(v.items) ? v.items : []).filter((x: any) => x && typeof x.title === 'string').slice(0, 30).map((x: any, i: number) => ({
         id: Date.now().toString(36) + i, type: x.type === 'suggestion' ? 'suggestion' : 'issue', title: String(x.title).trim(), detail: x.detail ? String(x.detail) : undefined,
         kind: ISSUE_KINDS.includes(x.kind) ? x.kind : 'other', chapterId: chapters.some(c => c.id === x.chapter_id) ? x.chapter_id : undefined, state: 'pending', fixes: toFixes(x.fixes),
@@ -229,6 +232,7 @@ Reply with only JSON: {"text": string (the whole chapter, scene headings as "## 
       )}
       <div className="row tight">
         <button className="btn sm" disabled={!!busy || !linked} title={linked ? '' : 'Link Claude first'} onClick={more}>{it.fixes?.length ? 'Ask Claude for more ways' : 'Ask Claude for ways to fix it'}</button>
+        <button className="btn ghost sm" onClick={() => askInChat(`About the sync item "${it.title}"${chTitle ? ` in ${chTitle}` : ''}: ${it.detail ?? ''}\n\nMy question: `)}>Ask in chat</button>
         <button className="btn primary sm" disabled={!!busy} onClick={() => asIssue()}>Accept as issue</button>
         <button className="btn ghost sm" disabled={!!busy} onClick={() => onState('dismissed')}>Dismiss</button>
       </div>
@@ -332,6 +336,7 @@ export function IssuesView({ story, parts }: { story: Story; parts: Part[] }) {
                 {i.detail && <p className="small">{i.detail}</p>}
                 <div className="row tight">
                   {i.status === 'open' ? <button className="btn sm" onClick={() => set(i, 'fixed')}>Mark fixed</button> : <button className="btn ghost sm" onClick={() => set(i, 'open')}>Reopen</button>}
+                  <button className="btn ghost sm" onClick={() => askInChat(`About the issue "${i.title}"${ch ? ` in ${ch.title}` : ''}: ${i.detail ?? ''}\n\nMy question: `)}>Ask in chat</button>
                   <button className="link small" onClick={async () => { if (confirm('Delete this issue?')) { await deleteIssue(story.id, i.id); load() } }}>Delete</button>
                 </div>
               </li>
@@ -524,6 +529,7 @@ export function BooksPage() {
   const [view, setView] = useState<'shelf' | 'list'>(() => localStorage.getItem('sd-books-view') === 'list' ? 'list' : 'shelf')
   const [finding, setFinding] = useState('')
   const [imp, setImp] = useState(false)
+  useEffect(() => { if (!edit) return; const f = (e: KeyboardEvent) => { if (e.key === 'Escape') setEdit(null) }; addEventListener('keydown', f); return () => removeEventListener('keydown', f) }, [edit])
   const load = () => listBooks().then(setList, e => setErr(msg(e)))
   useEffect(() => { load() }, [])
   // Look for missing covers once per book, quietly, one at a time.
@@ -568,9 +574,16 @@ export function BooksPage() {
         <button className="btn primary" onClick={() => setEdit({ title: '', author: '', status: 'to read' })}>Add book</button></div>
       {imp && <BookImport have={all} onDone={() => { load() }} onClose={() => setImp(false)} />}
       {finding && <p className="tiny muted">{finding} Covers come from Google Books and Open Library; books with none get a plain cover.</p>}
+      <details className="coverkey small"><summary className="muted">Cover lookup key {coverKey() ? '· set in this browser' : '· not set'}</summary>
+        <p className="muted tiny">Google Books needs a key from your Story Desk Google Cloud project to find covers. Paste it here; it stays only in this browser.</p>
+        <div className="row tight"><input type="password" autoComplete="off" placeholder="Google Books API key" defaultValue={coverKey()} onBlur={e => setCoverKey(e.target.value)} />
+          <button className="btn sm" onClick={async () => { await Promise.all(all.filter(b => !b.cover && b.coverTried).map(b => setBookCover(b.id, { coverTried: null as unknown as number }))); load() }}>Look again for missing covers</button></div>
+      </details>
       {err && <p className="error">{err}</p>}
       {edit && (
-        <div className="card charform">
+        <div className="modal-back" onMouseDown={e => { if (e.target === e.currentTarget) setEdit(null) }}>
+        <div className="card charform modal" role="dialog" aria-modal="true" aria-label={edit.id ? 'Edit book' : 'Add a book'}>
+          <div className="row between tight"><strong>{edit.id ? 'Edit book' : 'Add a book'}</strong><button className="icon" title="Close" onClick={() => setEdit(null)}>✕</button></div>
           <div className="two">
             <label>Title<input value={edit.title} onChange={e => setEdit({ ...edit, title: e.target.value })} autoFocus /></label>
             <label>Author<input value={edit.author} onChange={e => setEdit({ ...edit, author: e.target.value })} /></label>
@@ -592,6 +605,7 @@ export function BooksPage() {
           <label>Notes<textarea rows={2} value={edit.notes ?? ''} onChange={e => setEdit({ ...edit, notes: e.target.value })} /></label>
           <div className="row tight"><button className="btn primary" disabled={!edit.title.trim()} onClick={save}>Save</button><button className="btn ghost" onClick={() => setEdit(null)}>Cancel</button>
             {edit.id && <button className="link danger" onClick={async () => { if (confirm(`Delete ${edit.title}?`)) { await deleteBook(edit.id!); setEdit(null); load() } }}>Delete</button>}</div>
+        </div>
         </div>
       )}
       {list === null ? <p className="muted">Loading…</p> : !shown.length ? <p className="muted">No books here yet. Load your Life Quest file under Import and backup, or add one.</p> : view === 'shelf' ? (
@@ -628,6 +642,55 @@ export function BooksPage() {
 }
 
 /** A small card on the story overview: when the story was last synced with Claude and what is waiting. */
+/** Catch me up: the story so far, who stands where, open threads, and what changed since your last visit. */
+export function CatchUpCard({ story, parts }: { story: Story; parts: Part[] }) {
+  const [c, setC] = useState<CatchUp | null | undefined>(undefined)
+  const [changes, setChanges] = useState<Change[]>([])
+  const [since, setSince] = useState(0)
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const [open, setOpen] = useState(true)
+  useEffect(() => {
+    getCatchUp(story.id).then(setC, () => setC(null))
+    const k = `sd-visit-${story.id}`; let prev = 0
+    try { prev = Number(localStorage.getItem(k)) || 0; localStorage.setItem(k, String(Date.now())) } catch { /* private mode */ }
+    setSince(prev)
+    if (prev) listHistory(story.id).then(l => setChanges(l.filter(x => x.at > prev)), () => {})
+  }, [story.id])
+  const chapters = parts.filter(p => p.kind === 'chapter' && !p.archived).sort((a, b) => a.order - b.order)
+  const write = async () => {
+    setBusy(true); setErr('')
+    try {
+      const [plan, issues] = await Promise.all([getPlan(story.id), listIssues(story.id)])
+      let body = chapters.map((p, i) => `\n\n=== CHAPTER ${i + 1} ${p.title} ===\n${scenesText(scenesOf(p), 'en')}`).join('')
+      if (body.length > 180000) body = body.slice(0, 180000) + '\n…[rest cut for length]'
+      const { text } = await askClaude(`You help Shan, a Tamil novelist, get back into his own story "${story.title}". ${CATCHUP_ASK}\nReply with only those notes.\n\nSTORY PLAN:\n${plan.text || '(none)'}\nOPEN ISSUES:\n${issues.filter(i => i.status === 'open').map(i => '- ' + i.title).join('\n') || '(none)'}\nSTORY TEXT:${body}`)
+      const t = (text ?? '').trim(); if (!t) throw new Error('Claude sent nothing back. Try again.')
+      await saveCatchUp(story.id, t); setC({ text: t, at: Date.now() }); setOpen(true)
+    } catch (e) { setErr(msg(e)) } finally { setBusy(false) }
+  }
+  if (c === undefined) return null
+  return (
+    <div className="catchup">
+      <div className="row between tight">
+        <button className="link catchup-h" onClick={() => setOpen(!open)} aria-expanded={open}>{open ? '▾' : '▸'} <strong>Catch me up</strong></button>
+        <span className="row tight"><span className="tiny muted">{c ? `Written ${fmtTime(c.at)}` : 'Not written yet'}</span>
+          <button className="btn sm" disabled={busy || !claudeLinked()} title={claudeLinked() ? 'Claude reads the whole story and writes the catch-up' : 'Link Claude first'} onClick={write}>{busy ? 'Writing…' : c ? 'Refresh' : 'Write it with Claude'}</button>
+          <button className="btn ghost sm" onClick={() => askInChat('Catch me up on this story: ')}>Ask in chat</button></span>
+      </div>
+      {open && <>
+        {since > 0 && changes.length > 0 && (
+          <div className="since"><span className="tiny muted">Since you were here on {fmtTime(since)}</span>
+            <ul className="small">{changes.slice(0, 6).map(x => <li key={x.id}>{x.what}</li>)}</ul>
+            {changes.length > 6 && <a className="tiny" href={`#/s/${enc(story.id)}/_history`}>and {changes.length - 6} more in History</a>}</div>
+        )}
+        {c ? <div className="catchup-body">{c.text}</div> : <p className="muted small">Claude can read the whole story and write a short catch-up: the story so far, where each person stands, open threads and what to do next. Sync story writes it too.</p>}
+        {err && <p className="error">{err}</p>}
+      </>}
+    </div>
+  )
+}
+
 export function CheckCard({ story }: { story: Story }) {
   const [c, setC] = useState<StoryCheck | null | undefined>(undefined)
   useEffect(() => { getCheck(story.id).then(setC, () => setC(null)) }, [story.id])

@@ -2,6 +2,7 @@
 // Claude reads the plan, the chapter list, the open chapter, the issues and the characters, and answers.
 // Changes it suggests come as cards with Apply and Skip: nothing in the story changes until Apply.
 import { useEffect, useRef, useState } from 'react'
+import { takePendingAsk } from './askBus'
 import { askClaude, claudeLinked, onLinkChange, openedByTranslator } from './claudeLink'
 import { translatorUrl } from './config'
 import { addPart, reorder, savePart, setArchived, type Part, type Story } from './data'
@@ -9,12 +10,13 @@ import { msg } from './Library'
 import { scenesOf, dirtyRef } from './Chapter'
 import { rid, scenesText, textToRows, textToScenes, emptyScene } from './scenes'
 import {
-  addChat, clearChat, getPlan, listCharacters, listChat, listIssues, markProposal, saveCharacter, saveIssue, savePlan, clashes,
+  addChat, clearChat, getCheck, getPlan, listCharacters, listChat, listIssues, markProposal, saveCharacter, saveIssue, savePlan, clashes,
   type ChatMsg, type Proposal,
 } from './studio'
 
-type Mode = 'discuss' | 'plan' | 'play' | 'review'
+type Mode = 'ask' | 'discuss' | 'plan' | 'play' | 'review'
 const MODES: { id: Mode; label: string; hint: string }[] = [
+  { id: 'ask', label: 'Ask', hint: 'Ask anything about the story, its people, its issues and pending items. Claude reads the whole story.' },
   { id: 'discuss', label: 'Discuss', hint: 'Talk about the story, its shape and its people. Ask for any change.' },
   { id: 'plan', label: 'Plan', hint: 'Pre-production: premise, characters, themes and the chapter outline.' },
   { id: 'play', label: 'Play chapter', hint: 'Play the open chapter scene by scene. Each scene you like goes into the chapter.' },
@@ -28,6 +30,7 @@ Every character must be unique across all of Shan's stories: point out when a ne
 Answer in the language Shan writes in (English by default, Tamil if he writes Tamil).`
 
 const MODE_RULES: Record<Mode, string> = {
+  ask: 'Shan is asking about his own story, often after a break, to get back into it. Answer from the full story text, plan, issues and pending items given below: what happens, who is who, where threads stand, why an issue matters and how it could be fixed. Quote or point to the chapter when useful. Be clear and direct. Do not propose changes unless he asks for one; then use proposals as usual.',
   discuss: 'Discuss what Shan asks. When he asks for a change to the story, propose it as one or more proposals.',
   plan: 'This is pre-production. Help shape the premise, central conflict, characters, themes, point of view, structure and the chapter-by-chapter outline. Ask one sharp question at a time when something important is undecided. When the plan is ready, propose set_plan with the whole plan text (Markdown headings), and outline_to_chapters for chapters that do not exist yet.',
   play: 'We play the open chapter scene by scene. Write the next scene (or the scene Shan describes) as finished English prose in his voice, faithful to the plan and the characters, as one add_scene proposal for the open chapter. Keep paragraphs separated by blank lines. End your reply with one question about what happens next.',
@@ -70,6 +73,13 @@ export function StoryAssistant({ story, parts, cur, onChanged, onClose }: { stor
   useEffect(() => { const t = setInterval(() => setLinked(claudeLinked()), 3000); return () => clearInterval(t) }, [])
   useEffect(() => { listChat(story.id).then(setMsgs, e => { setErr(msg(e)); setMsgs([]) }) }, [story.id])
   useEffect(() => { localStorage.setItem('sd-ai-mode', mode) }, [mode])
+  const box = useRef<HTMLTextAreaElement>(null)
+  useEffect(() => {
+    const put = (t: string) => { if (!t) return; setMode('ask'); setText(t); setTimeout(() => box.current?.focus(), 50) }
+    put(takePendingAsk())
+    const f = (e: Event) => { takePendingAsk(); put((e as CustomEvent<string>).detail) }
+    addEventListener('sd-ask', f); return () => removeEventListener('sd-ask', f)
+  }, [])
   useEffect(() => { end.current?.scrollIntoView({ block: 'end' }) }, [msgs, busy])
 
   const chapters = parts.filter(p => p.kind === 'chapter' && !p.archived)
@@ -83,10 +93,13 @@ export function StoryAssistant({ story, parts, cur, onChanged, onClose }: { stor
       const opening = cut(scenesText(sc, 'en').replace(/^## .*$/gm, '').replace(/\s+/g, ' ').trim(), 350)
       return `${i + 1}. [chapter_id ${p.id}] ${p.title} (${p.words} words; scenes: ${sc.map(s => s.title).join(' | ')})${p.summary ? `\n   Summary: ${p.summary}` : ''}\n   Opens: ${opening}`
     }).join('\n')
-    const open = cur?.kind === 'chapter' ? `\n\nOPEN CHAPTER [chapter_id ${cur.id}] ${cur.title}, full text (English and Tamil rows; "## " starts a scene):\n${cut(scenesText(scenesOf(cur), 'both'), 90000)}` : ''
+    const whole = mode === 'ask' ? `\n\nFULL STORY TEXT (all chapters in order, English or Tamil where no English):\n${cut(chapters.map((p, i) => `=== CHAPTER ${i + 1} [chapter_id ${p.id}] ${p.title} ===\n${scenesText(scenesOf(p), 'en')}`).join('\n\n'), 180000)}` : ''
+    const check = mode === 'ask' ? await getCheck(story.id).catch(() => null) : null
+    const pend = check ? `\n\nPENDING ITEMS FROM THE LAST SYNC:\n${check.items.filter(i => i.state === 'pending').map(i => `- [${i.type}] ${i.title}: ${cut(i.detail ?? '', 400)}`).join('\n') || '(none)'}` : ''
+    const open = cur?.kind === 'chapter' && mode !== 'ask' ? `\n\nOPEN CHAPTER [chapter_id ${cur.id}] ${cur.title}, full text (English and Tamil rows; "## " starts a scene):\n${cut(scenesText(scenesOf(cur), 'both'), 90000)}` : ''
     return `STORY: ${story.title} (${story.kind}${story.lang ? ', ' + story.lang : ''}, status ${story.status})${story.summary ? `\nSummary: ${story.summary}` : ''}${story.state ? `\nWhere it stands: ${story.state}` : ''}
 \nSTORY PLAN:\n${plan.text ? cut(plan.text, 25000) : '(no plan yet)'}
-\nCHAPTERS (in order):\n${list || '(no chapters yet)'}${open}
+\nCHAPTERS (in order):\n${list || '(no chapters yet)'}${open}${whole}${pend}
 \nOPEN ISSUES:\n${issues.filter(i => i.status === 'open').slice(0, 60).map(i => `- [${i.kind}] ${i.title}${i.chapterId ? ` (chapter_id ${i.chapterId})` : ''}`).join('\n') || '(none)'}
 \nCHARACTERS IN THIS STORY:\n${mine.map(c => `- [character_id ${c.id}] ${c.name}${c.role ? `, ${c.role}` : ''}${c.look ? `. Look: ${c.look}` : ''}${c.traits ? `. Traits: ${c.traits}` : ''}`).join('\n') || '(none recorded yet)'}
 \nCHARACTER NAMES IN SHAN'S OTHER STORIES (keep new characters distinct from these):\n${others.map(c => c.name).join(', ') || '(none)'}`
@@ -254,7 +267,7 @@ export function StoryAssistant({ story, parts, cur, onChanged, onClose }: { stor
       </div>
       {err && <p className="error small">{err}</p>}
       <div className="ai-input">
-        <textarea value={text} onChange={e => setText(e.target.value)} rows={3} placeholder={mode === 'play' ? 'What happens in the next scene?' : 'Ask the Story Assistant'}
+        <textarea ref={box} value={text} onChange={e => setText(e.target.value)} rows={3} placeholder={mode === 'play' ? 'What happens in the next scene?' : 'Ask the Story Assistant'}
           onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send() } }} />
         <div className="row tight">
           <label className="check muted tiny"><input type="checkbox" checked={careful} onChange={e => setCareful(e.target.checked)} /> Careful (slower, best model)</label>

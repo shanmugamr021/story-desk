@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { go } from './App'
 import { ChapterView, dirtyRef, leaveOk, scenesOf } from './Chapter'
 import { StoryAssistant } from './Assistant'
-import { CharactersPage, CheckCard, HistoryView, IssuesView, PlanView } from './Extras'
+import { CatchUpCard, CharactersPage, CheckCard, HistoryView, IssuesView, PlanView } from './Extras'
 import {
   addPart, deletePart, deleteStory, getStory, KINDS, logChange, listParts, listVersions, PART_KINDS, partText, reorder, savePart, saveStory, setArchived, STATUSES, words,
   type Kind, type Part, type Story, type Version,
@@ -30,6 +30,7 @@ export function StoryPage({ id, partId, sceneId }: { id: string; partId?: string
   const [hideList, setHideList] = useState(() => { try { return !!localStorage.getItem('sd-hide-list') } catch { return false } })
   const [ai, setAi] = useState(() => { try { return !!localStorage.getItem('sd-ai-open') } catch { return false } })
   const toggleAi = (v: boolean) => { setAi(v); try { localStorage.setItem('sd-ai-open', v ? '1' : '') } catch { /* private mode */ } }
+  useEffect(() => { const f = () => toggleAi(true); addEventListener('sd-ask', f); return () => removeEventListener('sd-ask', f) }, [])
 
   if (err) return <div className="wrap"><p className="error">{err}</p><a href="#/">Back to the library</a></div>
   if (story === undefined) return <div className="wrap"><p className="muted">Opening…</p></div>
@@ -150,6 +151,7 @@ function Overview({ story, parts, details, setDetails, onSaved }: { story: Story
       {story.summary && <p className="sum big">{story.summary}</p>}
       <p className="meta">{[story.lang, story.status, `${chapters.length} chapters`, `${(story.words ?? 0).toLocaleString()} words`, nArch ? `${nArch} in archive` : '', `edited ${fmtDate(story.updatedAt)}`].filter(Boolean).join(' · ')}</p>
       {story.see && <p>This one lives inside another story: <a href={link(story.see)}>open it</a>.</p>}
+      <CatchUpCard story={story} parts={parts} />
       <CheckCard story={story} />
       <div className="row">
         {first && <a className="btn primary" href={link(story.id, first.id)}>{chapters.length ? 'Open the manuscript' : 'Open'}</a>}

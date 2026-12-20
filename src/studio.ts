@@ -168,6 +168,9 @@ export async function saveBook(b: Omit<Book, 'id'> & { id?: string }) {
   if (b.id) await setDoc(doc(books(), b.id), data); else await addDoc(books(), data)
 }
 export async function deleteBook(id: string) { await deleteDoc(doc(books(), id)) }
+/** Your own Google Books key, typed by you in Story Desk and kept only in this browser. */
+export const coverKey = () => { try { return localStorage.getItem('sd-books-key') || '' } catch { return '' } }
+export const setCoverKey = (k: string) => { try { if (k.trim()) localStorage.setItem('sd-books-key', k.trim()); else localStorage.removeItem('sd-books-key') } catch { /* private mode */ } }
 /** Changes only a book's cover; the rest of the book stays as it is. */
 export async function setBookCover(id: string, c: { cover?: string | null; coverFrom?: Book['coverFrom'] | null; coverTried?: number }) {
   const data: Record<string, unknown> = {}
@@ -179,7 +182,8 @@ export async function findCover(b: Pick<Book, 'title' | 'author'>): Promise<{ co
   const t = b.title.replace(/\(.*?\)|:.*$/g, '').trim(), a = (b.author || '').split(/[,&]/)[0].trim()
   let busy = false
   const q = `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(`intitle:${t}${a ? ` inauthor:${a}` : ''}`)}&maxResults=3&printType=books`
-  for (const url of [`${q}&key=${firebaseConfig.apiKey}`, q]) {
+  const own = coverKey()
+  for (const url of [...(own ? [`${q}&key=${encodeURIComponent(own)}`] : []), `${q}&key=${firebaseConfig.apiKey}`, q]) {
     try {
       const r = await fetch(url)
       if (r.status === 429) { busy = true; continue }
@@ -249,6 +253,17 @@ export async function importExtras(f: MoveFile, onStep: (what: string) => void):
   }
   return out
 }
+
+// Catch me up: a short story-so-far for coming back after a break, written by Claude on request or with each sync.
+export interface CatchUp { text: string; at: number }
+export async function getCatchUp(sid: string): Promise<CatchUp | null> { const d = await getDoc(doc(D(), 'stories', sid, 'meta', 'catchup')); return d.exists() ? d.data() as CatchUp : null }
+export async function saveCatchUp(sid: string, text: string) { await setDoc(doc(D(), 'stories', sid, 'meta', 'catchup'), { text, at: Date.now() }) }
+export const CATCHUP_ASK = `Also write CATCH ME UP notes for Shan, who is coming back to this story after a break and has lost the thread. Plain text, no Markdown symbols, short lines, in this order, each part starting with its label and a colon:
+The story so far: six to ten sentences, in order, up to the last written chapter.
+People: one line per main character with where they stand now.
+Open threads: the questions, promises and conflicts still unresolved.
+Where you left off: the last chapter written and what it sets up.
+Next step: the one most useful thing to write or fix next.`
 
 // Story check: Claude reads the whole story on demand and suggests a refreshed plan plus issues and ideas.
 // Nothing is applied until Shan accepts each item.
