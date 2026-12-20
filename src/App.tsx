@@ -144,9 +144,11 @@ function TopNav({ on }: { on: string }) {
   const measure = () => {
     const w = wrap.current; if (!w) return
     w.querySelectorAll<HTMLElement>('[data-k]').forEach(el => { widths.current[el.dataset.k!] = el.offsetWidth })
-    const avail = w.clientWidth - 12, more = 84
-    const ws = items.map(i => widths.current[i.href] ?? 110)
-    const total = ws.reduce((a, x) => a + x, 0)
+    const nav = w.firstElementChild as HTMLElement, cs = getComputedStyle(nav)
+    const gap = parseFloat(cs.columnGap) || 0
+    const avail = w.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0) - 2, more = 92
+    const ws = items.map(i => (widths.current[i.href] ?? 110) + gap)
+    const total = ws.reduce((a, x) => a + x, 0) - gap
     if (total <= avail) { setFit(items.length); return }
     let used = 0, k = 0
     while (k < ws.length && used + ws[k] + more <= avail) { used += ws[k]; k++ }
