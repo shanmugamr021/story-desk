@@ -7,6 +7,8 @@ import { isTamil, fmtTime, diff } from './util'
 import { askClaude, claudeLinked } from './claudeLink'
 import { scenesText, textToScenes, type Scene } from './scenes'
 import { scenesOf } from './Chapter'
+import { applyImport, listBookVersions, parseBooks, planImport, restoreBooks, type BookVersion, type Plan as ImportPlan } from './bookImport'
+import { pickDataFile } from './drive'
 import {
   BOOK_STATUSES, deleteBook, listBooks, saveBook, setBookCover, findCover, shrinkCover, type Book,
   clashes, deleteCharacter, deleteIssue, getPlan, ISSUE_KINDS, listCharacters, listIssues, saveCharacter, saveIssue, savePlan,
@@ -415,16 +417,21 @@ export function CharactersPage({ storyId, embedded }: { storyId?: string; embedd
 }
 
 /** Books: everything you have, are reading, or want to read. Moved here from Life Quest's Trackers. */
+/** A title as it would be printed on a cover: no "(Tamil Edition)", "Low Priced Edition", prices or alternate titles in brackets. */
+export const coverTitle = (s: string) => s.replace(/\([^)]*\)?/g, ' ').replace(/[-–:]\s*(low priced|tamil|paperback|hardcover|kindle)\b.*$/i, '').replace(/\s+/g, ' ').replace(/[\s\-–:,]+$/, '').trim() || s
+export const coverAuthor = (s = '') => s.replace(/^by\s+/i, '').replace(/\((author|editor|translator)\)/gi, '').replace(/\s+/g, ' ').replace(/[\s,]+$/, '').trim()
 const HUES = [12, 28, 200, 215, 160, 280, 340, 45, 190, 250]
 /** The book's cover, or a plain printed-style cover with its title and author. */
 function Cover({ b }: { b: Pick<Book, 'title' | 'author' | 'cover'> }) {
   const [bad, setBad] = useState(false)
   if (b.cover && !bad) return <img className="cover" src={b.cover} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBad(true)} />
   const h = HUES[[...b.title].reduce((a, c) => a + c.charCodeAt(0), 0) % HUES.length]
+  const t = coverTitle(b.title), a = coverAuthor(b.author)
+  const size = t.length > 42 ? 'xs' : t.length > 26 ? 'sm' : ''
   return (
     <span className="cover plain" style={{ ['--h' as string]: h }} aria-hidden>
-      <span className="pc-title" lang={isTamil(b.title) ? 'ta' : undefined}>{b.title}</span>
-      {b.author && <span className="pc-author">{b.author}</span>}
+      <span className="pc-rule"><span className={`pc-title ${size}`} lang={isTamil(t) ? 'ta' : undefined}>{t}</span></span>
+      {a && <span className="pc-author" lang={isTamil(a) ? 'ta' : undefined}>{a}</span>}
     </span>
   )
 }
@@ -451,6 +458,63 @@ function CoverField({ book, onChange }: { book: Partial<Book> & { title: string;
   )
 }
 
+const FIELD_NAMES: Record<string, string> = { status: 'status', start: 'started', finished: 'finished', rating: 'rating', pages: 'pages', progress: 'pages read', tags: 'tags' }
+/** Import a Bookmory export: preview what changes, apply it, and undo it from the saved list. */
+function BookImport({ have, onDone, onClose }: { have: Book[]; onDone: () => void; onClose: () => void }) {
+  const [plan, setPlan] = useState<ImportPlan | null>(null)
+  const [busy, setBusy] = useState('')
+  const [err, setErr] = useState('')
+  const [done, setDone] = useState('')
+  const [vers, setVers] = useState<BookVersion[] | null>(null)
+  const [all, setAll] = useState(false)
+  const file = useRef<HTMLInputElement>(null)
+  useEffect(() => { listBookVersions().then(setVers, () => setVers([])) }, [done])
+  const read = (name: string, text: string) => {
+    setErr(''); setDone('')
+    try { const inc = parseBooks(text); if (!inc.length) throw new Error('No books found in that file.'); setPlan(planImport(have, inc, name)) } catch (e) { setErr(msg(e)) }
+  }
+  const fromDrive = async () => { setBusy('Opening Drive…'); try { const f = await pickDataFile('Pick your Bookmory export (CSV) or a books JSON'); if (f) read(f.name, f.text) } catch (e) { setErr(msg(e)) } finally { setBusy('') } }
+  const fromPc = async (f?: File) => { if (f) read(f.name, await f.text()); if (file.current) file.current.value = '' }
+  const apply = async () => {
+    if (!plan) return
+    setBusy('Saving…')
+    try { await applyImport(have, plan); setDone(`Imported: ${plan.adds.length} added, ${plan.updates.length} changed. The list as it was is saved below.`); setPlan(null); onDone() } catch (e) { setErr(msg(e)) } finally { setBusy('') }
+  }
+  const restore = async (v: BookVersion) => {
+    if (!confirm(`Put the book list back as it was (${v.count} books, ${new Date(v.at).toLocaleString()})? The list you have now is saved first, so this can be undone too.`)) return
+    setBusy('Restoring…'); try { await restoreBooks(v, have); setDone('The book list is back as it was.'); onDone() } catch (e) { setErr(msg(e)) } finally { setBusy('') }
+  }
+  const shown = plan ? (all ? plan.updates : plan.updates.slice(0, 12)) : []
+  return (
+    <div className="card importcard">
+      <div className="row between tight"><strong>Import from Bookmory</strong><button className="icon" onClick={onClose} title="Close">✕</button></div>
+      <p className="muted small">In Bookmory, export your books as CSV. Books with the same title and author are updated (status, dates, rating, pages, tags); new books are added. Covers and notes you set here are kept. You see every change before it saves.</p>
+      <div className="row tight">
+        <button className="btn sm" disabled={!!busy} onClick={fromDrive}>From Google Drive</button>
+        <button className="btn sm" disabled={!!busy} onClick={() => file.current?.click()}>From this computer</button>
+        <input ref={file} type="file" accept=".csv,.json,text/csv,application/json" hidden onChange={e => fromPc(e.target.files?.[0])} />
+        {busy && <span className="muted small">{busy}</span>}
+      </div>
+      {err && <p className="error">{err}</p>}
+      {done && <p className="ok small">{done}</p>}
+      {plan && (
+        <div className="impplan">
+          <p><strong>{plan.source}</strong>: {plan.adds.length} new, {plan.updates.length} changed, {plan.same} the same.</p>
+          {plan.adds.length > 0 && <details><summary className="small">New books · {plan.adds.length}</summary><ul className="small">{plan.adds.map((a, i) => <li key={i}>{a.title}{a.author ? ` · ${a.author}` : ''} <span className="muted">({a.status ?? 'to read'})</span></li>)}</ul></details>}
+          {plan.updates.length > 0 && <ul className="small changes">{shown.map(u => <li key={u.book.id}><strong>{u.book.title}</strong>: {Object.entries(u.changes).map(([f, [o, n]]) => f === 'tags' ? 'tags updated' : `${FIELD_NAMES[f]} ${o ?? '–'} → ${n}`).join('; ')}</li>)}</ul>}
+          {plan.updates.length > 12 && !all && <button className="link" onClick={() => setAll(true)}>Show all {plan.updates.length} changes</button>}
+          <div className="row tight"><button className="btn primary sm" disabled={!!busy || (!plan.adds.length && !plan.updates.length)} onClick={apply}>Apply the import</button><button className="btn ghost sm" onClick={() => setPlan(null)}>Cancel</button></div>
+        </div>
+      )}
+      {vers && vers.length > 0 && (
+        <details className="small"><summary>Earlier lists · {vers.length}</summary>
+          <ul className="hlist">{vers.map(v => <li key={v.id}><span className="tiny muted">{fmtTime(v.at)}</span><span>{v.note} ({v.count} books)</span><button className="link" disabled={!!busy} onClick={() => restore(v)}>Go back to this</button></li>)}</ul>
+        </details>
+      )}
+    </div>
+  )
+}
+
 export function BooksPage() {
   const [list, setList] = useState<Book[] | null>(null)
   const [status, setStatus] = useState('')
@@ -459,6 +523,7 @@ export function BooksPage() {
   const [err, setErr] = useState('')
   const [view, setView] = useState<'shelf' | 'list'>(() => localStorage.getItem('sd-books-view') === 'list' ? 'list' : 'shelf')
   const [finding, setFinding] = useState('')
+  const [imp, setImp] = useState(false)
   const load = () => listBooks().then(setList, e => setErr(msg(e)))
   useEffect(() => { load() }, [])
   // Look for missing covers once per book, quietly, one at a time.
@@ -471,7 +536,7 @@ export function BooksPage() {
       for (let i = 0; i < todo.length && !stop; i++) {
         const b = todo[i]; setFinding(`Finding covers… ${i + 1} of ${todo.length}`)
         const f = await findCover(b)
-        if (f === 'busy') { setFinding('Google Books is busy; covers will be looked for again next time.'); await new Promise(r => setTimeout(r, 4000)); break }
+        if (f === 'busy') { await new Promise(r => setTimeout(r, 1500)); continue } // try this one again next time
         await setBookCover(b.id, { ...(f ?? {}), coverTried: Date.now() }).catch(() => {})
         setList(l => l?.map(x => x.id === b.id ? { ...x, ...(f ?? {}), coverTried: Date.now() } : x) ?? l)
         await new Promise(r => setTimeout(r, 900))
@@ -499,7 +564,9 @@ export function BooksPage() {
       </div>
       <div className="row tight booktools"><input value={q} onChange={e => setQ(e.target.value)} placeholder="Search books, authors or tags" />
         <span className="seg"><button aria-pressed={view === 'shelf'} onClick={() => pickView('shelf')}>Shelf</button><button aria-pressed={view === 'list'} onClick={() => pickView('list')}>List</button></span>
+        <button className="btn" onClick={() => setImp(!imp)}>Import from Bookmory</button>
         <button className="btn primary" onClick={() => setEdit({ title: '', author: '', status: 'to read' })}>Add book</button></div>
+      {imp && <BookImport have={all} onDone={() => { load() }} onClose={() => setImp(false)} />}
       {finding && <p className="tiny muted">{finding} Covers come from Google Books and Open Library; books with none get a plain cover.</p>}
       {err && <p className="error">{err}</p>}
       {edit && (
@@ -535,7 +602,7 @@ export function BooksPage() {
                 <Cover b={b} />
                 {b.status === 'reading' && b.pages ? <span className="bk-bar"><i style={{ width: `${Math.min(100, Math.round(((b.progress ?? 0) / b.pages) * 100))}%` }} /></span> : null}
                 <span className="sb-title" lang={isTamil(b.title) ? 'ta' : undefined}>{b.title}</span>
-                <span className="sb-meta">{b.author}</span>
+                <span className="sb-meta">{coverAuthor(b.author)}</span>
                 <span className="sb-foot"><span className={`bk-status s-${b.status.replace(' ', '-')}`}>{b.status}</span>{b.rating ? <span className="stars">{stars(b.rating)}</span> : null}</span>
               </button>
             </li>

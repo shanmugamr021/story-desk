@@ -89,3 +89,19 @@ export async function pickInboxFiles(): Promise<{ id: string; name: string; text
     return { ...d, text: await x.text() }
   }))
 }
+
+/** Opens Google's picker on CSV and JSON files; resolves with the picked file's name and text, or null. */
+export async function pickDataFile(title: string): Promise<{ name: string; text: string } | null> {
+  const [token] = await Promise.all([driveToken(), loadPicker()])
+  const g = window.google.picker
+  const d: { id: string; name: string } | null = await new Promise(res => {
+    const view = new g.DocsView(g.ViewId.DOCS).setMimeTypes('text/csv,application/json,text/plain,application/vnd.ms-excel').setMode(g.DocsViewMode.LIST)
+    new g.PickerBuilder().addView(view).setOAuthToken(token).setDeveloperKey(firebaseConfig.apiKey).setAppId(APP_NUMBER).setTitle(title)
+      .setCallback((x: any) => { if (x.action === g.Action.PICKED) res({ id: x.docs[0].id, name: x.docs[0].name }); else if (x.action === g.Action.CANCEL) res(null) })
+      .build().setVisible(true)
+  })
+  if (!d) return null
+  const r = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(d.id)}?alt=media`, { headers: { Authorization: `Bearer ${token}` } })
+  if (!r.ok) throw new Error(`Drive would not give the file (${r.status}).`)
+  return { name: d.name, text: await r.text() }
+}

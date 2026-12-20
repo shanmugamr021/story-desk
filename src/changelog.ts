@@ -1,6 +1,12 @@
 // What changed in Story Desk, newest first. Add an entry with each release; the footer shows the top version.
 export interface Release { version: string; date: string; title: string; items: string[] }
 export const RELEASES: Release[] = [
+  { version: '1.14', date: '2026-12-20', title: 'Import from Bookmory', items: [
+    'Import from Bookmory on the Books page takes a Bookmory CSV export (or a books JSON) from Drive or this computer.',
+    'You see every new book and every change before it saves; matching books are updated, new ones added, covers and notes kept.',
+    'Each import saves the list as it was, so you can go back to it.',
+    'Plain covers fit their text: shorter titles without edition notes, Tamil letters never cut.',
+  ] },
   { version: '1.13', date: '2026-12-20', title: 'A bookshelf with covers', items: [
     'Books shows as a shelf of covers, with a List view beside it.',
     'Covers are found by title and author from Google Books and Open Library; books with none get a plain printed-style cover with title and author.',
