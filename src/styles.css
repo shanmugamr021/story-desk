@@ -470,3 +470,30 @@ label.check > input { margin: 0; }
 .mynote { margin: 6px 0 2px; font-size: 14px; min-height: 0; }
 .fixpreview { margin: 10px 0; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
 .fixpreview .diff { max-height: 320px; overflow: auto; }
+
+/* Books: shelf of covers */
+.seg button[aria-pressed=true] { background: var(--accent); color: var(--on-accent) }
+.booktools input { flex: 1 1 240px; width: auto }
+.booktools .seg { margin: 0 }
+.shelf { list-style: none; padding: 0; margin: 16px 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 22px 18px }
+.shelf li { animation: rise .3s ease both }
+.shelfbook { display: grid; gap: 4px; width: 100%; padding: 0; background: none; border: 0; text-align: left; color: var(--text); cursor: pointer; font: 14px var(--sans) }
+.shelfbook .cover { width: 100%; aspect-ratio: 2 / 3; border-radius: 3px 6px 6px 3px; box-shadow: inset 3px 0 0 rgba(0,0,0,.12), 0 2px 4px rgba(0,0,0,.12), 0 10px 22px rgba(0,0,0,.10); transition: transform .2s var(--ease), box-shadow .2s }
+.shelfbook:hover .cover { transform: translateY(-4px) rotate(-.6deg); box-shadow: inset 3px 0 0 rgba(0,0,0,.12), 0 6px 10px rgba(0,0,0,.14), 0 18px 32px rgba(0,0,0,.16) }
+img.cover { display: block; object-fit: cover; background: var(--panel2) }
+.cover.plain { display: flex; flex-direction: column; justify-content: space-between; padding: 14% 10% 12%; color: #fff; overflow: hidden;
+  background: linear-gradient(160deg, hsl(var(--h) 45% 38%), hsl(var(--h) 50% 22%)); box-sizing: border-box }
+.pc-title { font: 600 15px/1.25 var(--serif, Georgia, serif); display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; border-top: 1px solid rgba(255,255,255,.5); border-bottom: 1px solid rgba(255,255,255,.5); padding: 8px 0 }
+.pc-author { font: 500 11px/1.3 var(--sans); letter-spacing: .06em; text-transform: uppercase; opacity: .85 }
+.sb-title { font-weight: 600; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 6px }
+.sb-meta { color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.sb-foot { display: flex; gap: 6px; align-items: center; flex-wrap: wrap }
+.sb-foot .bk-status { font-size: 10px; padding: 2px 6px }
+.stars { color: #e0a100; font-size: 12px; letter-spacing: 1px }
+.shelfbook .bk-bar { display: block; height: 4px; border-radius: 2px; overflow: hidden; margin-top: 2px }
+.bk-thumb { width: 38px; flex-shrink: 0 } .bk-thumb .cover { width: 38px; height: 56px; border-radius: 2px 4px 4px 2px; font-size: 0 }
+.bk-thumb .cover.plain { padding: 4px } .bk-thumb .pc-title { font-size: 7px; -webkit-line-clamp: 4; padding: 2px 0 } .bk-thumb .pc-author { display: none }
+.bookrow .grow { flex: 1 }
+.coverfield { display: flex; gap: 14px; align-items: center; margin: 10px 0 }
+.cf-cover .cover { width: 84px; height: 126px; border-radius: 2px 5px 5px 2px; box-shadow: 0 2px 8px rgba(0,0,0,.15) }
+.cf-cover .pc-title { font-size: 11px } .cf-cover .pc-author { font-size: 8px }

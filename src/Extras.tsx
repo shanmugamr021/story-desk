@@ -1,5 +1,5 @@
 // Story plan, issues and characters: the pre-production pages around the manuscript.
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArtPanel } from './Art'
 import { listStories, logChange, listHistory, savePart, type Change, type Part, type Story } from './data'
 import { msg } from './Library'
@@ -8,7 +8,7 @@ import { askClaude, claudeLinked } from './claudeLink'
 import { scenesText, textToScenes, type Scene } from './scenes'
 import { scenesOf } from './Chapter'
 import {
-  BOOK_STATUSES, deleteBook, listBooks, saveBook, type Book,
+  BOOK_STATUSES, deleteBook, listBooks, saveBook, setBookCover, findCover, shrinkCover, type Book,
   clashes, deleteCharacter, deleteIssue, getPlan, ISSUE_KINDS, listCharacters, listIssues, saveCharacter, saveIssue, savePlan,
   getCheck, saveCheck, listPlanVersions, type Fix, type PlanVersion, type CheckItem, type StoryCheck,
   type Character, type Issue, type Plan,
@@ -415,14 +415,72 @@ export function CharactersPage({ storyId, embedded }: { storyId?: string; embedd
 }
 
 /** Books: everything you have, are reading, or want to read. Moved here from Life Quest's Trackers. */
+const HUES = [12, 28, 200, 215, 160, 280, 340, 45, 190, 250]
+/** The book's cover, or a plain printed-style cover with its title and author. */
+function Cover({ b }: { b: Pick<Book, 'title' | 'author' | 'cover'> }) {
+  const [bad, setBad] = useState(false)
+  if (b.cover && !bad) return <img className="cover" src={b.cover} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBad(true)} />
+  const h = HUES[[...b.title].reduce((a, c) => a + c.charCodeAt(0), 0) % HUES.length]
+  return (
+    <span className="cover plain" style={{ ['--h' as string]: h }} aria-hidden>
+      <span className="pc-title" lang={isTamil(b.title) ? 'ta' : undefined}>{b.title}</span>
+      {b.author && <span className="pc-author">{b.author}</span>}
+    </span>
+  )
+}
+
+function CoverField({ book, onChange }: { book: Partial<Book> & { title: string; author: string }; onChange: (c: Partial<Book>) => void }) {
+  const [busy, setBusy] = useState('')
+  const file = useRef<HTMLInputElement>(null)
+  const search = async () => { setBusy('Looking…'); const f = await findCover(book); setBusy(f ? '' : 'No cover found online. You can upload one.'); if (f) onChange({ ...f, coverTried: Date.now() }) }
+  const upload = async (f?: File) => { if (!f) return; try { onChange({ cover: await shrinkCover(f), coverFrom: 'upload' }) } catch (e) { setBusy(msg(e)) } if (file.current) file.current.value = '' }
+  return (
+    <div className="coverfield">
+      <span className="cf-cover"><Cover b={book} /></span>
+      <div>
+        <span className="muted tiny">Cover{book.coverFrom ? ` · from ${book.coverFrom === 'upload' ? 'your upload' : book.coverFrom === 'google' ? 'Google Books' : 'Open Library'}` : ''}</span>
+        <div className="row tight">
+          <button className="btn sm" type="button" onClick={() => file.current?.click()}>Upload a cover</button>
+          <button className="btn ghost sm" type="button" disabled={!book.title.trim() || busy === 'Looking…'} onClick={search}>Find online</button>
+          {book.cover && <button className="btn ghost sm" type="button" onClick={() => onChange({ cover: undefined, coverFrom: undefined })}>Remove</button>}
+          <input ref={file} type="file" accept="image/*" hidden onChange={e => upload(e.target.files?.[0])} />
+        </div>
+        {busy && <p className="tiny muted">{busy}</p>}
+      </div>
+    </div>
+  )
+}
+
 export function BooksPage() {
   const [list, setList] = useState<Book[] | null>(null)
   const [status, setStatus] = useState('')
   const [q, setQ] = useState('')
   const [edit, setEdit] = useState<(Omit<Book, 'id' | 'at'> & { id?: string }) | null>(null)
   const [err, setErr] = useState('')
+  const [view, setView] = useState<'shelf' | 'list'>(() => localStorage.getItem('sd-books-view') === 'list' ? 'list' : 'shelf')
+  const [finding, setFinding] = useState('')
   const load = () => listBooks().then(setList, e => setErr(msg(e)))
   useEffect(() => { load() }, [])
+  // Look for missing covers once per book, quietly, one at a time.
+  useEffect(() => {
+    if (!list) return
+    const todo = list.filter(b => !b.cover && !b.coverTried)
+    if (!todo.length) return
+    let stop = false
+    ;(async () => {
+      for (let i = 0; i < todo.length && !stop; i++) {
+        const b = todo[i]; setFinding(`Finding covers… ${i + 1} of ${todo.length}`)
+        const f = await findCover(b)
+        await setBookCover(b.id, { ...(f ?? {}), coverTried: Date.now() }).catch(() => {})
+        setList(l => l?.map(x => x.id === b.id ? { ...x, ...(f ?? {}), coverTried: Date.now() } : x) ?? l)
+        await new Promise(r => setTimeout(r, 250))
+      }
+      setFinding('')
+    })()
+    return () => { stop = true }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [list === null])
+  const pickView = (v: 'shelf' | 'list') => { setView(v); try { localStorage.setItem('sd-books-view', v) } catch { /* private mode */ } }
   const all = list ?? []
   const count = (st: string) => all.filter(b => b.status === st).length
   const shown = all.filter(b => (!status || b.status === status) && (!q || `${b.title} ${b.author} ${b.tags ?? ''}`.toLowerCase().includes(q.toLowerCase())))
@@ -438,7 +496,10 @@ export function BooksPage() {
         <button aria-pressed={!status} onClick={() => setStatus('')}>All {all.length}</button>
         {BOOK_STATUSES.map(st => <button key={st} aria-pressed={status === st} onClick={() => setStatus(st)}>{st} {count(st)}</button>)}
       </div>
-      <div className="row tight"><input value={q} onChange={e => setQ(e.target.value)} placeholder="Search books, authors or tags" /><button className="btn primary" onClick={() => setEdit({ title: '', author: '', status: 'to read' })}>Add book</button></div>
+      <div className="row tight booktools"><input value={q} onChange={e => setQ(e.target.value)} placeholder="Search books, authors or tags" />
+        <span className="seg"><button aria-pressed={view === 'shelf'} onClick={() => pickView('shelf')}>Shelf</button><button aria-pressed={view === 'list'} onClick={() => pickView('list')}>List</button></span>
+        <button className="btn primary" onClick={() => setEdit({ title: '', author: '', status: 'to read' })}>Add book</button></div>
+      {finding && <p className="tiny muted">{finding} Covers come from Google Books and Open Library; books with none get a plain cover.</p>}
       {err && <p className="error">{err}</p>}
       {edit && (
         <div className="card charform">
@@ -458,18 +519,34 @@ export function BooksPage() {
             <label>Pages<input type="number" min={0} value={edit.pages ?? ''} onChange={e => setEdit({ ...edit, pages: e.target.value ? Number(e.target.value) : undefined })} /></label>
             <label>Pages read<input type="number" min={0} value={edit.progress ?? ''} onChange={e => setEdit({ ...edit, progress: e.target.value ? Number(e.target.value) : undefined })} /></label>
           </div>
+          <CoverField book={edit} onChange={c => setEdit({ ...edit, ...c })} />
           <label>Tags<input value={edit.tags ?? ''} onChange={e => setEdit({ ...edit, tags: e.target.value })} /></label>
           <label>Notes<textarea rows={2} value={edit.notes ?? ''} onChange={e => setEdit({ ...edit, notes: e.target.value })} /></label>
           <div className="row tight"><button className="btn primary" disabled={!edit.title.trim()} onClick={save}>Save</button><button className="btn ghost" onClick={() => setEdit(null)}>Cancel</button>
             {edit.id && <button className="link danger" onClick={async () => { if (confirm(`Delete ${edit.title}?`)) { await deleteBook(edit.id!); setEdit(null); load() } }}>Delete</button>}</div>
         </div>
       )}
-      {list === null ? <p className="muted">Loading…</p> : !shown.length ? <p className="muted">No books here yet. Load your Life Quest file under Import and backup, or add one.</p> : (
+      {list === null ? <p className="muted">Loading…</p> : !shown.length ? <p className="muted">No books here yet. Load your Life Quest file under Import and backup, or add one.</p> : view === 'shelf' ? (
+        <ul className="shelf">
+          {shown.map(b => (
+            <li key={b.id}>
+              <button className="shelfbook" onClick={() => setEdit({ ...b })} title={`${b.title}${b.author ? ' · ' + b.author : ''}`}>
+                <Cover b={b} />
+                {b.status === 'reading' && b.pages ? <span className="bk-bar"><i style={{ width: `${Math.min(100, Math.round(((b.progress ?? 0) / b.pages) * 100))}%` }} /></span> : null}
+                <span className="sb-title" lang={isTamil(b.title) ? 'ta' : undefined}>{b.title}</span>
+                <span className="sb-meta">{b.author}</span>
+                <span className="sb-foot"><span className={`bk-status s-${b.status.replace(' ', '-')}`}>{b.status}</span>{b.rating ? <span className="stars">{stars(b.rating)}</span> : null}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
         <ul className="booklist">
           {shown.map(b => (
             <li key={b.id}>
               <button className="bookrow" onClick={() => setEdit({ ...b })}>
-                <span className="bk-main"><strong lang={isTamil(b.title) ? 'ta' : undefined}>{b.title}</strong>{b.author && <span className="muted"> · {b.author}</span>}
+                <span className="bk-thumb"><Cover b={b} /></span>
+                <span className="bk-main grow"><strong lang={isTamil(b.title) ? 'ta' : undefined}>{b.title}</strong>{b.author && <span className="muted"> · {b.author}</span>}
                   <small className="muted">{[b.finished || b.start, stars(b.rating)].filter(Boolean).join(' · ')}</small></span>
                 <span className={`bk-status s-${b.status.replace(' ', '-')}`}>{b.status}</span>
               </button>

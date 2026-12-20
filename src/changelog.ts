@@ -1,6 +1,11 @@
 // What changed in Story Desk, newest first. Add an entry with each release; the footer shows the top version.
 export interface Release { version: string; date: string; title: string; items: string[] }
 export const RELEASES: Release[] = [
+  { version: '1.13', date: '2026-12-20', title: 'A bookshelf with covers', items: [
+    'Books shows as a shelf of covers, with a List view beside it.',
+    'Covers are found by title and author from Google Books and Open Library; books with none get a plain printed-style cover with title and author.',
+    'Open a book to upload your own cover, find one online again or remove it. The rest of the book stays as it is.',
+  ] },
   { version: '1.12', date: '2026-12-20', title: 'Ways to fix each sync item', items: [
     'Each item from Sync story now shows the problem and, apart from it, one to three ways to fix it.',
     'Use this fix: Claude rewrites the chapter with that fix and you see every changed line before you apply it. Applying keeps the old chapter under Versions.',

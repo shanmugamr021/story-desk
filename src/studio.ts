@@ -1,6 +1,6 @@
 // Pre-production data kept beside the manuscript: each story's plan, its chat with Claude and its issues,
 // plus characters and images, which are shared across all stories so every character stays unique.
-import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, limit, orderBy, query, setDoc, where } from 'firebase/firestore'
+import { addDoc, deleteField, collection, deleteDoc, doc, getDoc, getDocs, limit, orderBy, query, setDoc, where } from 'firebase/firestore'
 import { getDb as db, logChange } from './data'
 
 const D = () => { if (!db()) throw new Error('Firebase is not set up yet.'); return db()! }
@@ -156,7 +156,7 @@ export type ArtStyle = keyof typeof ART_STYLES
 
 // Books you read: moved here from Life Quest's Trackers.
 export const BOOK_STATUSES = ['to read', 'reading', 'finished', 'dropped']
-export interface Book { id: string; title: string; author: string; status: string; start?: string; finished?: string; rating?: number; pages?: number; progress?: number; tags?: string; notes?: string; at: number }
+export interface Book { id: string; title: string; author: string; status: string; start?: string; finished?: string; rating?: number; pages?: number; progress?: number; tags?: string; notes?: string; at: number; cover?: string; coverFrom?: 'google' | 'openlibrary' | 'upload'; coverTried?: number }
 const books = () => collection(D(), 'books')
 export async function listBooks(): Promise<Book[]> {
   const s = await getDocs(books())
@@ -167,6 +167,39 @@ export async function saveBook(b: Omit<Book, 'id'> & { id?: string }) {
   if (b.id) await setDoc(doc(books(), b.id), data); else await addDoc(books(), data)
 }
 export async function deleteBook(id: string) { await deleteDoc(doc(books(), id)) }
+/** Changes only a book's cover; the rest of the book stays as it is. */
+export async function setBookCover(id: string, c: { cover?: string | null; coverFrom?: Book['coverFrom'] | null; coverTried?: number }) {
+  const data: Record<string, unknown> = {}
+  for (const [k, v] of Object.entries(c)) if (v !== undefined) data[k] = v === null ? deleteField() : v
+  await setDoc(doc(books(), id), data, { merge: true })
+}
+/** Looks for a cover by title and author: Google Books first, then Open Library. Many Tamil books have none. */
+export async function findCover(b: Pick<Book, 'title' | 'author'>): Promise<{ cover: string; coverFrom: 'google' | 'openlibrary' } | null> {
+  const t = b.title.replace(/\(.*?\)|:.*$/g, '').trim(), a = (b.author || '').split(/[,&]/)[0].trim()
+  try {
+    const r = await fetch(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(`intitle:${t}${a ? ` inauthor:${a}` : ''}`)}&maxResults=3&printType=books`)
+    if (r.ok) {
+      const j = await r.json()
+      for (const v of j.items ?? []) {
+        const u: string | undefined = v.volumeInfo?.imageLinks?.thumbnail ?? v.volumeInfo?.imageLinks?.smallThumbnail
+        if (u) return { cover: u.replace(/^http:/, 'https:').replace('&edge=curl', ''), coverFrom: 'google' }
+      }
+    }
+  } catch { /* try the next source */ }
+  try {
+    const r = await fetch(`https://openlibrary.org/search.json?title=${encodeURIComponent(t)}${a ? `&author=${encodeURIComponent(a)}` : ''}&limit=3&fields=cover_i`)
+    if (r.ok) { const id = (await r.json()).docs?.find((d: { cover_i?: number }) => d.cover_i)?.cover_i; if (id) return { cover: `https://covers.openlibrary.org/b/id/${id}-M.jpg`, coverFrom: 'openlibrary' } }
+  } catch { /* none found */ }
+  return null
+}
+/** Shrinks an uploaded cover to a small JPEG kept in the book itself. */
+export async function shrinkCover(f: File): Promise<string> {
+  const bmp = await createImageBitmap(f)
+  const k = Math.min(1, 480 / Math.max(bmp.width, bmp.height))
+  const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k)
+  c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height)
+  return c.toDataURL('image/jpeg', 0.8)
+}
 
 /** The extra parts of a file moved from Life Quest: characters, to-do and fixes, chapter notes, books.
  * Anything already here (same key) is left as it is, so loading the file twice is safe. */
