@@ -2,7 +2,7 @@ name: Build the Claude page
 
 on:
   push:
-    branches: [claude-page]
+    branches: [main, claude-page]
   workflow_dispatch:
 
 permissions:

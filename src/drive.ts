@@ -105,3 +105,46 @@ export async function pickDataFile(title: string): Promise<{ name: string; text:
   if (!r.ok) throw new Error(`Drive would not give the file (${r.status}).`)
   return { name: d.name, text: await r.text() }
 }
+
+/** Opens Google's picker on Story Desk sync files (newest first); resolves with the picked file's bytes, or null. */
+export async function pickSyncFile(): Promise<{ name: string; bytes: ArrayBuffer } | null> {
+  const [token] = await Promise.all([driveToken(), loadPicker()])
+  const g = window.google.picker
+  const d: { id: string; name: string } | null = await new Promise(res => {
+    const view = new g.DocsView(g.ViewId.DOCS).setMode(g.DocsViewMode.LIST).setQuery('story-desk-sync')
+    new g.PickerBuilder().addView(view).setOAuthToken(token).setDeveloperKey(firebaseConfig.apiKey).setAppId(APP_NUMBER)
+      .setTitle('Pick the newest story-desk-sync file (from the Claude page)')
+      .setCallback((x: any) => { if (x.action === g.Action.PICKED) res({ id: x.docs[0].id, name: x.docs[0].name }); else if (x.action === g.Action.CANCEL) res(null) })
+      .build().setVisible(true)
+  })
+  if (!d) return null
+  const r = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(d.id)}?alt=media`, { headers: { Authorization: `Bearer ${token}` } })
+  if (!r.ok) throw new Error(`Drive would not give the file (${r.status}).`)
+  return { name: d.name, bytes: await r.arrayBuffer() }
+}
+
+/** Saves a file to your Drive (the app can only add files; it sees just the ones it made or you picked). */
+export async function uploadToDrive(name: string, bytes: Uint8Array, mime = 'application/gzip'): Promise<string> {
+  const token = await driveToken()
+  const fd = new FormData()
+  fd.append('metadata', new Blob([JSON.stringify({ name, mimeType: mime })], { type: 'application/json' }))
+  fd.append('file', new Blob([bytes as BlobPart], { type: mime }))
+  const r = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: fd })
+  if (!r.ok) throw new Error(`Drive would not save the file (${r.status}).`)
+  return (await r.json()).id as string
+}
+
+/** The sync files this app saved (drive.file sees only its own), newest first. */
+export async function listOwnSyncFiles(): Promise<{ id: string; name: string; modifiedTime: string }[]> {
+  const token = await driveToken()
+  const q = encodeURIComponent("name contains 'story-desk-sync' and name contains 'github' and trashed = false")
+  const r = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&orderBy=modifiedTime desc&pageSize=100&fields=files(id,name,modifiedTime)`, { headers: { Authorization: `Bearer ${token}` } })
+  if (!r.ok) throw new Error(`Drive would not list the sync files (${r.status}).`)
+  return (await r.json()).files ?? []
+}
+/** Moves one of this app's own files to Drive's trash (you can restore it there for 30 days). */
+export async function trashOwnFile(id: string) {
+  const token = await driveToken()
+  const r = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}`, { method: 'PATCH', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ trashed: true }) })
+  if (!r.ok) throw new Error(`Drive would not move an old sync file to the trash (${r.status}).`)
+}

@@ -14,6 +14,7 @@ import { PlayPage } from './Play'
 import { BookPage, ContestsPage, ExportPage, ReviewsPage } from './Tools'
 import { listInbox } from './inbox'
 import { ClaudeImport } from './claude/Bridge'
+import { SyncButton } from './SyncButton'
 
 /** #/ is the library, #/s/<story> a story, #/s/<story>/<part> a part of it, #/s/<story>/<part>/<scene> a scene in a chapter. */
 function useRoute() {
@@ -74,6 +75,7 @@ function Shell({ user, children }: { user?: User; children: React.ReactNode }) {
           <InboxLink />
           {!openedByTranslator() && <a href={translatorUrl} className="toplink" target="_blank" rel="noopener">Claude translator ↗</a>}
         </nav>}
+        {user && <SyncButton />}
         <ClaudeBadge />
         <ThemeToggle />
         {user && import.meta.env.MODE !== 'claude' && <span className="who">{user.displayName ?? user.email}<button className="btn ghost sm" onClick={() => signOutNow()}>Sign out</button></span>}
@@ -130,6 +132,7 @@ function WhatsNew() {
 }
 
 const THEMES = [
+  { id: 'quest', name: 'Quest', note: 'Cream, amber and ink, from Interview Quest', a: '#fdfbf7', b: '#f5b21b' },
   { id: 'light', name: 'Studio', note: 'Clean light, from AI Director Studio', a: '#f6f7f9', b: '#2563eb' },
   { id: 'dark', name: 'Studio dark', note: 'The same, for night work', a: '#121417', b: '#60a5fa' },
   { id: 'editorial', name: 'Editorial', note: 'Grey, black and vermilion, bold titles', a: '#e8e7e4', b: '#e3482b' },
@@ -137,10 +140,10 @@ const THEMES = [
   { id: 'ink', name: 'Ink', note: 'Warm dark with amber', a: '#14110f', b: '#e0a458' },
 ]
 function ThemeToggle() {
-  const [t, setT] = useState(() => document.documentElement.dataset.theme || 'dark')
+  const [t, setT] = useState(() => document.documentElement.dataset.theme || 'quest')
   const [open, setOpen] = useState(false)
   useEffect(() => { if (!open) return; const f = (e: MouseEvent) => { if (!(e.target as Element).closest('.themepick')) setOpen(false) }; addEventListener('click', f); return () => removeEventListener('click', f) }, [open])
-  const pick = (n: string) => { document.documentElement.dataset.theme = n; try { localStorage.setItem('sd-theme', n) } catch { /* private mode */ } setT(n); setOpen(false) }
+  const pick = (n: string) => { document.documentElement.dataset.theme = n; try { localStorage.setItem('sd-theme-v2', n) } catch { /* private mode */ } setT(n); setOpen(false) }
   return (
     <div className="themepick">
       <button className="btn ghost" title="Theme" aria-label="Choose a theme" aria-expanded={open} onClick={() => setOpen(!open)}>

@@ -36,6 +36,24 @@
   --topbar: rgba(20,17,15,.92); --placeholder: #5e544a; --shadow: 0 12px 36px rgba(0,0,0,.5); --shadow-sm: 0 2px 8px rgba(0,0,0,.3);
   color-scheme: dark;
 }
+[data-theme="quest"] {
+  --bg: #fdfbf7; --panel: #ffffff; --panel2: #f6f0e4; --line: #e6dcc6; --text: #17140f; --muted: #6b6458;
+  --accent: #17140f; --accent2: #d99a0b; --on-accent: #fdfbf7; --soft: #fbeccb; --danger: #d6403a; --ok: #1f9d63;
+  --add: #dff3e8; --del: #fbe1df; --warn-bg: #fdf3dc; --warn-line: #f5b21b; --warn-text: #8a5a00; --hover: rgba(245,178,27,.10);
+  --topbar: rgba(253,251,247,.94); --placeholder: #b3a993; --shadow: 0 14px 32px -14px rgba(23,20,15,.28); --shadow-sm: 0 2px 8px rgba(23,20,15,.06);
+  --amber: #f5b21b;
+  color-scheme: only light;
+}
+[data-theme="quest"] .card, [data-theme="quest"] .parts, [data-theme="quest"] .panel { border-radius: 18px; box-shadow: var(--shadow-sm) }
+[data-theme="quest"] .btn { border-radius: 999px }
+[data-theme="quest"] .btn.primary { background: #17140f; border-color: #17140f; color: #fdfbf7 }
+[data-theme="quest"] .btn.primary:hover { background: #2b261d }
+[data-theme="quest"] .badge { background: #17140f; color: #fdfbf7; border-color: #17140f }
+[data-theme="quest"] .badge.ok, [data-theme="quest"] .badge.warn { color: #fdfbf7 }
+[data-theme="quest"] .toplink { padding: 6px 14px; border-radius: 999px; margin-left: 6px; color: var(--text) }
+[data-theme="quest"] .toplink:hover { background: var(--amber); color: #17140f }
+[data-theme="quest"] .toplinks { background: var(--panel2); border-radius: 999px; padding: 4px }
+[data-theme="quest"] main a:not(.btn):not(.toplink) { color: #8a5a00 }
 [data-theme="editorial"] h1, [data-theme="editorial"] .ptitle2, [data-theme="editorial"] .overview h1, [data-theme="editorial"] .brand { font-family: var(--display); font-weight: 800; letter-spacing: -.01em }
 [data-theme="editorial"] .btn, [data-theme="editorial"] .card, [data-theme="editorial"] .parts { border-radius: 4px }
 [data-theme="editorial"] .btn.primary { text-transform: none; letter-spacing: .01em }
@@ -726,3 +744,7 @@ label.inl { display: inline-flex; align-items: center; gap: 6px; margin: 0; font
 .toc-list { counter-reset: toc; list-style: none; padding-left: 0 }
 .toc-list li::before { counter-increment: toc; content: counter(toc); min-width: 24px; height: 24px; border-radius: 50%; background: var(--panel2); color: var(--muted); display: inline-grid; place-items: center; font-size: .8rem; flex: 0 0 auto }
 .ai-all { margin: 8px 0 2px; gap: 8px; align-items: center }
+
+.syncbtn { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; max-width: 340px }
+.syncbtn .tiny { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+@media (max-width: 760px) { .syncbtn .tiny { display: none } }
