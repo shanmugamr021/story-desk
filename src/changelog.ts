@@ -1,6 +1,9 @@
 // What changed in Story Desk, newest first. Add an entry with each release; the footer shows the top version.
 export interface Release { version: string; date: string; title: string; items: string[] }
 export const RELEASES: Release[] = [
+  { version: '1.25', date: '2026-12-20', title: 'Image prompts that match the story', items: [
+    "A character's image prompt is now written from the character card and the story's own passages about them, so the job, place, era and look match the story.",
+  ] },
   { version: '1.24', date: '2026-12-20', title: 'All your characters', items: [
     'The Characters page now holds 50 characters from your stories, grouped by story, each with role, look, nature, notes, other names and the image prompt where one exists.',
     'Each card shows its picture once you add one, and the image prompt can be copied or edited.',

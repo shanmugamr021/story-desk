@@ -4,10 +4,26 @@ import { useEffect, useRef, useState } from 'react'
 import { askClaude, claudeLinked } from './claudeLink'
 import { msg } from './Library'
 import { addImage, ART_STYLES, type ArtStyle, deleteImage, getArt, listImages, saveArt, saveCharacter, shrinkImage, type Character, type Img } from './studio'
+import { getStory, listParts, partText } from './data'
 
 type Target =
   | { kind: 'scene'; storyId: string; chapterId: string; sceneId: string; title: string; text: string; cast: string }
   | { kind: 'character'; character: Character }
+
+/** What the stories themselves say about a character: each story's summary and the passages that name them. */
+async function storyFacts(c: Character): Promise<string> {
+  const names = [c.name, ...(c.otherNames ?? '').split(/[,;/]/)].map(x => x.replace(/\(.*?\)/g, '').trim()).filter(x => [...x].length >= 3)
+  const out: string[] = []
+  for (const sid of c.storyIds.slice(0, 3)) {
+    const [st, parts] = await Promise.all([getStory(sid), listParts(sid)])
+    if (!st) continue
+    const paras = parts.filter(p => !p.archived && (p.kind === 'chapter' || p.kind === 'draft')).flatMap(p => partText(p).split(/\n{2,}/))
+    const hits = paras.filter(x => names.some(n => x.includes(n))).slice(0, 30)
+    let body = hits.join('\n\n'); if (body.length > 7000) body = body.slice(0, 7000)
+    out.push(`STORY: ${st.title}${st.lang ? ` (${st.lang})` : ''}\n${st.summary ? `Summary: ${st.summary}\n` : ''}${body ? `Passages that mention ${c.name}:\n${body}` : '(No passage names this character.)'}`)
+  }
+  return out.join('\n\n---\n\n') || '(No story text found.)'
+}
 
 export function ArtPanel({ target, onClose }: { target: Target; onClose: () => void }) {
   const [prompt, setPrompt] = useState<string | null>(null)
@@ -39,11 +55,16 @@ export function ArtPanel({ target, onClose }: { target: Target; onClose: () => v
   }
   const write = async () => {
     setBusy('Claude is writing the prompt…'); setErr('')
-    const subject = target.kind === 'scene'
-      ? `the key moment of this scene, "${target.title}". Characters and how they look: ${target.cast || '(not recorded; infer from the text)'}\nScene text:\n${target.text.slice(0, 12000)}`
-      : `a character portrait of ${target.character.name}${target.character.role ? `, ${target.character.role}` : ''}. Look: ${target.character.look || '(not recorded)'}. Traits: ${target.character.traits || '(not recorded)'}`
     try {
-      const { text } = await askClaude(`Write one detailed prompt for an image generation model to illustrate ${subject}\n\nStyle to use: ${ART_STYLES[style].text}\nDescribe composition, each figure's pose, expression, clothing and jewellery, setting and lighting in concrete visual terms. Keep every character visually distinct. Do not name or imitate any real artist, film or existing character. Reply with only the prompt, in English, under 180 words.`)
+      const c = target.kind === 'character' ? target.character : null
+      const subject = !c
+        ? `the key moment of this scene, "${target.kind === 'scene' ? target.title : ''}". Characters and how they look: ${target.kind === 'scene' ? target.cast || '(not recorded; take it from the text)' : ''}\nScene text:\n${target.kind === 'scene' ? target.text.slice(0, 12000) : ''}`
+        : `a character portrait of ${c.name}.\nCHARACTER CARD (Shan's own notes, the most reliable source):\n${[c.otherNames && `Other names: ${c.otherNames}`, c.role && `Role: ${c.role}`, c.look && `Look: ${c.look}`, c.traits && `Nature: ${c.traits}`, c.notes && `Notes: ${c.notes}`].filter(Boolean).join('\n')}\n\n${await storyFacts(c)}`
+      const { text } = await askClaude(`Write one detailed prompt for an image generation model to illustrate ${subject}
+
+Style to use: ${ART_STYLES[style].text}
+Build the picture ONLY from the character card and the story text above: the job, the workplace and setting, the era, the age, the clothes and the look must match what they say. Never invent a job, a place, a period or a detail that contradicts them (for example, an IT employee is never shown in a government office). Where the card and the text say nothing, choose something plain and neutral that fits the story's time and place.
+Describe composition, pose, expression, clothing and jewellery, setting and lighting in concrete visual terms. Keep every character visually distinct. Do not name or imitate any real artist, film or existing character. Reply with only the prompt, in English, under 180 words.`)
       const t = (text ?? '').trim(); setPrompt(t); await save(t)
     } catch (e) { setErr(msg(e)) } finally { setBusy('') }
   }
