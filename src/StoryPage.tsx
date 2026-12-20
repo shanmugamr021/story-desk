@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { go } from './App'
 import { ChapterView, dirtyRef, leaveOk, scenesOf } from './Chapter'
 import { StoryAssistant } from './Assistant'
-import { IssuesView, PlanView } from './Extras'
+import { CheckCard, IssuesView, PlanView } from './Extras'
 import {
   addPart, deletePart, deleteStory, getStory, KINDS, listParts, listVersions, PART_KINDS, partText, reorder, savePart, saveStory, setArchived, STATUSES, words,
   type Kind, type Part, type Story, type Version,
@@ -44,7 +44,7 @@ export function StoryPage({ id, partId, sceneId }: { id: string; partId?: string
       <div className={`split ${hideList ? 'nolist' : ''}`}>
         <PartList story={story} parts={parts} cur={cur} special={special} sceneId={sceneId} onChange={load} />
         <section className="pane">
-          {special === '_plan' ? <PlanView story={story} /> : special === '_issues' ? <IssuesView story={story} parts={parts} /> : cur
+          {special === '_plan' ? <PlanView story={story} parts={parts} /> : special === '_issues' ? <IssuesView story={story} parts={parts} /> : cur
             ? cur.kind === 'chapter'
               ? <ChapterView key={cur.id + ':' + cur.updatedAt} story={story} part={cur} sceneId={sceneId} onSaved={load} />
               : <PartView key={cur.id} story={story} part={cur} onSaved={load} />
@@ -143,6 +143,7 @@ function Overview({ story, parts, details, setDetails, onSaved }: { story: Story
       {story.summary && <p className="sum big">{story.summary}</p>}
       <p className="meta">{[story.lang, story.status, `${chapters.length} chapters`, `${(story.words ?? 0).toLocaleString()} words`, nArch ? `${nArch} in archive` : '', `edited ${fmtDate(story.updatedAt)}`].filter(Boolean).join(' · ')}</p>
       {story.see && <p>This one lives inside another story: <a href={link(story.see)}>open it</a>.</p>}
+      <CheckCard story={story} />
       <div className="row">
         {first && <a className="btn primary" href={link(story.id, first.id)}>{chapters.length ? 'Open the manuscript' : 'Open'}</a>}
         <a className="btn" href={link(story.id, '_plan')}>Story plan</a>

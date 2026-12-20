@@ -3,29 +3,110 @@ import { useEffect, useMemo, useState } from 'react'
 import { ArtPanel } from './Art'
 import { listStories, type Part, type Story } from './data'
 import { msg } from './Library'
-import { isTamil } from './util'
+import { isTamil, fmtTime } from './util'
+import { askClaude, claudeLinked } from './claudeLink'
+import { scenesText } from './scenes'
+import { scenesOf } from './Chapter'
 import {
   BOOK_STATUSES, deleteBook, listBooks, saveBook, type Book,
   clashes, deleteCharacter, deleteIssue, getPlan, ISSUE_KINDS, listCharacters, listIssues, saveCharacter, saveIssue, savePlan,
+  getCheck, saveCheck, type CheckItem, type StoryCheck,
   type Character, type Issue, type Plan,
 } from './studio'
 
 const enc = encodeURIComponent
 
-/** The story plan: premise, characters, themes, the chapter outline. Written by you or with the Story Assistant's Plan mode. */
-export function PlanView({ story }: { story: Story }) {
+/** The story plan: premise, characters, themes, the chapter outline. Written by you or with the Story Assistant's Plan mode.
+ * "Sync with Claude" reads the whole story and brings back a refreshed plan and pending issues and suggestions to accept or dismiss. */
+export function PlanView({ story, parts }: { story: Story; parts: Part[] }) {
   const [plan, setPlan] = useState<Plan | null>(null)
   const [text, setText] = useState('')
   const [err, setErr] = useState('')
   const [saving, setSaving] = useState(false)
-  useEffect(() => { getPlan(story.id).then(p => { setPlan(p); setText(p.text) }, e => setErr(msg(e))) }, [story.id, story.updatedAt])
+  const [check, setCheck] = useState<StoryCheck | null>(null)
+  const [busy, setBusy] = useState('')
+  const [careful, setCareful] = useState(true)
+  useEffect(() => { getPlan(story.id).then(p => { setPlan(p); setText(p.text) }, e => setErr(msg(e))); getCheck(story.id).then(setCheck, () => {}) }, [story.id, story.updatedAt])
   if (!plan) return <p className="muted">{err || 'Loading the plan…'}</p>
   const dirty = text !== plan.text
   const save = async (t = text, prev = plan.text) => { setSaving(true); try { await savePlan(story.id, t, prev || undefined); setPlan({ text: t, prevText: prev, updatedAt: Date.now() }); setText(t) } catch (e) { setErr(msg(e)) } setSaving(false) }
+  const chapters = parts.filter(p => p.kind === 'chapter' && !p.archived)
+
+  const sync = async () => {
+    if (dirty && !confirm('Your plan has unsaved changes. Save them first?')) return
+    if (dirty) await save()
+    setErr(''); setBusy('Claude is reading the whole story… this can take a few minutes.')
+    try {
+      const issues = await listIssues(story.id)
+      let body = chapters.map((p, i) => `\n\n=== CHAPTER ${i + 1} [chapter_id ${p.id}] ${p.title} ===\n${scenesText(scenesOf(p), 'en')}`).join('')
+      const cut = body.length > 180000; if (cut) body = body.slice(0, 180000) + '\n…[rest of the story cut for length]'
+      const prompt = `You are a senior novel editor helping Shan, a Tamil novelist writing in English and Tamil, turn this story into a timeless masterpiece. Read the whole story below, then do two things.
+1. Write an up-to-date STORY PLAN in Markdown: premise, central conflict, characters (one line each, keep names as written), themes, point of view, and a chapter-by-chapter outline that reflects what is actually written now, marking chapters that are missing or need work. Keep anything still valid from his current plan.
+2. List the most important ISSUES (concrete problems: plot holes, continuity, character consistency, pacing, language) and SUGGESTIONS (ideas that would make the story stronger), each specific and tied to a chapter where it applies. At most 25 items, most important first. Do not repeat open issues he already has.
+Be candid and specific; do not flatter.
+
+STORY: ${story.title}${story.summary ? ` — ${story.summary}` : ''}
+CURRENT PLAN:\n${plan.text || '(none yet)'}
+OPEN ISSUES HE ALREADY HAS:\n${issues.filter(i => i.status === 'open').map(i => '- ' + i.title).join('\n') || '(none)'}
+STORY TEXT (English, or Tamil where no English exists):${body}
+
+Reply with only a JSON object: {"plan": string, "items": [{"type": "issue" | "suggestion", "title": string, "detail": string, "kind": "plot|continuity|character|pacing|language|research|other", "chapter_id": string?}]}. Use only chapter_id values given above.`
+      const { value } = await askClaude(prompt, { json: true, careful })
+      const v = (value ?? {}) as { plan?: unknown; items?: unknown }
+      const items: CheckItem[] = (Array.isArray(v.items) ? v.items : []).filter((x: any) => x && typeof x.title === 'string').slice(0, 30).map((x: any, i: number) => ({
+        id: Date.now().toString(36) + i, type: x.type === 'suggestion' ? 'suggestion' : 'issue', title: String(x.title).trim(), detail: x.detail ? String(x.detail) : undefined,
+        kind: ISSUE_KINDS.includes(x.kind) ? x.kind : 'other', chapterId: chapters.some(c => c.id === x.chapter_id) ? x.chapter_id : undefined, state: 'pending',
+      }))
+      const c: StoryCheck = { at: Date.now(), plan: typeof v.plan === 'string' && v.plan.trim() ? v.plan.trim() : undefined, planState: 'pending', items, note: cut ? 'The story was too long to send whole; Claude read the first part.' : undefined }
+      await saveCheck(story.id, c); setCheck(c)
+    } catch (e) { setErr(msg(e)) } finally { setBusy('') }
+  }
+  const setItem = async (it: CheckItem, state: CheckItem['state']) => {
+    if (!check) return
+    if (state === 'accepted') await saveIssue(story.id, { title: it.title, detail: it.detail, kind: it.type === 'suggestion' ? 'other' : it.kind || 'other', chapterId: it.chapterId, status: 'open', at: Date.now() })
+    const c = { ...check, items: check.items.map(x => x.id === it.id ? { ...x, state } : x) }; await saveCheck(story.id, c); setCheck(c)
+  }
+  const setPlanState = async (state: 'accepted' | 'dismissed') => {
+    if (!check) return
+    if (state === 'accepted' && check.plan) await save(check.plan, plan.text)
+    const c = { ...check, planState: state }; await saveCheck(story.id, c); setCheck(c)
+  }
+  const pending = check?.items.filter(i => i.state === 'pending') ?? []
+  const chTitle = (id?: string) => chapters.find(c => c.id === id)?.title
+
   return (
     <div className="planview">
       <h1 className="ptitle2">Story plan</h1>
-      <p className="muted small">Premise, characters, themes and the chapter-by-chapter outline. Work it out with the Story Assistant in Plan mode, then let it turn the outline into chapters.</p>
+      <div className="synccard">
+        <div><strong>Sync with Claude</strong><p className="muted small">Claude reads the whole story and brings back a refreshed plan, plus issues and suggestions for you to accept or dismiss. Nothing changes until you accept.</p>
+          <p className="tiny muted">{check ? `Last synced ${fmtTime(check.at)} · ${pending.length} pending` : 'Not synced yet'}{check?.note ? ` · ${check.note}` : ''}</p></div>
+        <div className="row tight">
+          <label className="muted tiny"><input type="checkbox" checked={careful} onChange={e => setCareful(e.target.checked)} /> Careful (best model)</label>
+          <button className="btn primary" disabled={!!busy || !claudeLinked()} title={claudeLinked() ? '' : 'Link Claude first: open Story Desk from the Claude translator page'} onClick={sync}>{busy ? 'Syncing…' : 'Sync story'}</button>
+        </div>
+      </div>
+      {!claudeLinked() && <p className="note slim">Claude isn't linked in this tab. Open the Claude translator and press "Open Story Desk linked to Claude", then sync from the tab it opens.</p>}
+      {busy && <div className="chat-thinking"><span className="chat-thinking-mark" aria-hidden><span /><span /><span /></span>{busy}</div>}
+      {check?.plan && check.planState === 'pending' && (
+        <div className="pending-plan">
+          <div className="row between"><strong>Claude's refreshed plan</strong><span className="row tight"><button className="btn primary sm" onClick={() => setPlanState('accepted')}>Use this plan</button><button className="btn ghost sm" onClick={() => setPlanState('dismissed')}>Keep mine</button></span></div>
+          <p className="muted tiny">Using it keeps your current plan as the previous version.</p>
+          <div className="p-body">{check.plan}</div>
+        </div>
+      )}
+      {pending.length > 0 && (
+        <div className="pending">
+          <h2 className="subh2">Pending from the last sync · {pending.length}</h2>
+          {pending.map(it => (
+            <div key={it.id} className={`proposal p-${it.type}`}>
+              <div className="p-head"><span className="tag">{it.type === 'suggestion' ? 'suggestion' : it.kind}</span> {it.title}{chTitle(it.chapterId) && <span className="muted"> · {chTitle(it.chapterId)}</span>}</div>
+              {it.detail && <p className="small">{it.detail}</p>}
+              <div className="row tight"><button className="btn primary sm" onClick={() => setItem(it, 'accepted')}>Accept as issue</button><button className="btn ghost sm" onClick={() => setItem(it, 'dismissed')}>Dismiss</button></div>
+            </div>
+          ))}
+        </div>
+      )}
+      <h2 className="subh2">Your plan</h2>
       <textarea className="plantext" value={text} onChange={e => setText(e.target.value)} placeholder={'## Premise\n\n## Central conflict\n\n## Characters\n\n## Themes\n\n## Chapter outline\n1. …'} />
       {err && <p className="error">{err}</p>}
       <div className="bar">
@@ -231,6 +312,20 @@ export function BooksPage() {
           ))}
         </ul>
       )}
+    </div>
+  )
+}
+
+/** A small card on the story overview: when the story was last synced with Claude and what is waiting. */
+export function CheckCard({ story }: { story: Story }) {
+  const [c, setC] = useState<StoryCheck | null | undefined>(undefined)
+  useEffect(() => { getCheck(story.id).then(setC, () => setC(null)) }, [story.id])
+  if (c === undefined) return null
+  const pending = (c?.items.filter(i => i.state === 'pending').length ?? 0) + (c?.plan && c.planState === 'pending' ? 1 : 0)
+  return (
+    <div className="synccard">
+      <div><strong>Story sync</strong><p className="tiny muted">{c ? `Last synced ${fmtTime(c.at)} · ${pending} waiting for you` : 'Not synced yet. Sync to get a refreshed plan, issues and suggestions.'}</p></div>
+      <a className="btn primary sm" href={`#/s/${enc(story.id)}/_plan`}>{c ? 'Open plan and pending items' : 'Sync on the Story plan page'}</a>
     </div>
   )
 }

@@ -191,3 +191,12 @@ export async function importExtras(f: MoveFile, onStep: (what: string) => void):
   }
   return out
 }
+
+// Story check: Claude reads the whole story on demand and suggests a refreshed plan plus issues and ideas.
+// Nothing is applied until Shan accepts each item.
+export interface CheckItem { id: string; type: 'issue' | 'suggestion'; title: string; detail?: string; kind?: string; chapterId?: string; state: 'pending' | 'accepted' | 'dismissed' }
+export interface StoryCheck { at: number; plan?: string; planState?: 'pending' | 'accepted' | 'dismissed'; items: CheckItem[]; note?: string }
+export async function getCheck(sid: string): Promise<StoryCheck | null> {
+  const d = await getDoc(doc(D(), 'stories', sid, 'meta', 'check')); return d.exists() ? d.data() as StoryCheck : null
+}
+export async function saveCheck(sid: string, c: StoryCheck) { await setDoc(doc(D(), 'stories', sid, 'meta', 'check'), clean({ ...c, items: c.items.map(i => clean(i)) })) }
