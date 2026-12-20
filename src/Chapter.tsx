@@ -133,7 +133,7 @@ export function ChapterView({ story, part, sceneId, onSaved }: { story: Story; p
                     <button className="tool" title="Translate Tamil to English" disabled={busy.has(r.id) || !r.ta.trim()} onClick={() => tr(s, r, 'ta').catch(() => {})}>{busy.has(r.id) ? '…' : 'த→EN'}</button>
                     <button className="tool" title="Add a paragraph below" onClick={() => addRowAfter(s.id, r.id, r.type)}>＋</button>
                     {ri > 0 && <button className="tool" title="Start a new scene from this paragraph" onClick={() => splitAt(s.id, r.id)}>✂</button>}
-                    <button className="tool" title="Delete this paragraph" onClick={() => removeRow(s.id, r.id)}>🗑</button>
+                    <button className="tool" title="Delete this paragraph" onClick={() => removeRow(s.id, r.id)}>✕</button>
                     <span className="muted tiny">{rowWords(r) || ''}</span>
                   </div>
                   <div className="cells">
