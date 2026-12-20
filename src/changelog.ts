@@ -1,6 +1,11 @@
 // What changed in Story Desk, newest first. Add an entry with each release; the footer shows the top version.
 export interface Release { version: string; date: string; title: string; items: string[] }
 export const RELEASES: Release[] = [
+  { version: '1.22', date: '2026-12-20', title: 'A better Listen player', items: [
+    'Listen now opens from a small 🔊 Listen link and plays in a slim bar at the foot of the screen; close it any time and it remembers.',
+    'It picks the most natural voice it can find (Edge has free natural Tamil and English voices), with a voice list and a Preview.',
+    'Optional Azure neural voices with your own Azure Speech key, kept only in this browser.',
+  ] },
   { version: '1.21', date: '2026-12-20', title: 'Writing tools and book reviews', items: [
     "Continuity check on each story: your own spelling rules, names spelt two ways, and, with Claude, timeline slips and dropped threads. Each finding can become an issue.",
     'Listen: any chapter can be read aloud in Tamil or English with your browser voices, following along paragraph by paragraph.',

@@ -11,7 +11,7 @@ import { ArtPanel } from './Art'
 import { listCharacters, listImages, type Img } from './studio'
 import { claudeLinked, openedByTranslator, translateViaClaude } from './claudeLink'
 import { diff, download, fmtTime, safeName } from './util'
-import { ListenBar } from './Tools'
+import { ListenPlayer } from './Tools'
 
 type Tab = 'write' | 'read' | 'versions'
 type Lang = 'both' | 'en' | 'ta'
@@ -43,6 +43,8 @@ export function ChapterView({ story, part, sceneId, onSaved }: { story: Story; p
   const [zoom, setZoom] = useState<Img | null>(null)
   const [hear, setHear] = useState<'ta' | 'en'>(() => (localStorage.getItem('sd-hear') as 'ta' | 'en') || (lang === 'en' ? 'en' : 'ta'))
   const [speaking, setSpeaking] = useState<string | null>(null)
+  const [listen, setListen] = useState(() => localStorage.getItem('sd-listen-open') === '1')
+  const showListen = (v: boolean) => { setListen(v); localStorage.setItem('sd-listen-open', v ? '1' : '') }
   const onAt = useCallback((id: string | null) => { setSpeaking(id); if (id) document.querySelector(`[data-rid="${id}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }) }, [])
   const hearParas = useMemo(() => scenes.flatMap(s => s.rows.map(r => ({ id: r.id, text: (hear === 'ta' ? r.ta || r.en : r.en || r.ta).trim() }))).filter(p => p.text), [scenes, hear])
   const picFor = (sid?: string) => pics.filter(i => (sid ? i.sceneId === sid : !i.sceneId))
@@ -236,8 +238,8 @@ export function ChapterView({ story, part, sceneId, onSaved }: { story: Story; p
         <article className={`reader ${lang === 'ta' ? 'ta' : ''}`}>
           <h1 lang={isTamilPara(title) ? 'ta' : undefined}>{title}</h1>
           {picFor()[0] && <Illustration img={picFor()[0]} onOpen={() => setZoom(picFor()[0])} />}
-          <p className="meta">{words.toLocaleString()} words · <button className="link" onClick={() => exp('doc', lang)}>Word file</button> · <button className="link" onClick={() => exp('txt', lang)}>Text file</button></p>
-          <ListenBar paras={hearParas} lang={hear} onLang={l => { setHear(l); localStorage.setItem('sd-hear', l) }} onAt={onAt} />
+          <p className="meta">{words.toLocaleString()} words · <button className="link" onClick={() => exp('doc', lang)}>Word file</button> · <button className="link" onClick={() => exp('txt', lang)}>Text file</button> · <button className="link" aria-pressed={listen} onClick={() => showListen(!listen)}>🔊 Listen</button></p>
+          {listen && <ListenPlayer paras={hearParas} lang={hear} onLang={l => { setHear(l); localStorage.setItem('sd-hear', l) }} onAt={onAt} onClose={() => showListen(false)} />}
           {scenes.map(s => (
             <section key={s.id} id={'scene-' + s.id}>
               {!(scenes.length === 1 && s.title.trim() === title.trim()) && <h2 lang={isTamilPara(s.title) ? 'ta' : undefined}>{s.title}</h2>}

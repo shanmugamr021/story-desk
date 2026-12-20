@@ -10,6 +10,7 @@ import { Cover, coverAuthor, coverTitle } from './Extras'
 import { listProjects, type Project } from './projects'
 import { isTamilPara } from './scenes'
 import { download, fmtDate, isTamil, safeName } from './util'
+import { AZURE_VOICES, getVoices, isNatural, loadSettings, rankVoices, saveSettings, Speaker, voiceLabel, type Lang, type VoiceSettings } from './speech'
 import {
   BASE_RULES, CONT_ASK, deleteContest, deleteReview, thinaiTemplate, getCont, getRules, getTimeline, listContests, listReviews, localCheck, newId,
   saveCont, saveContest, saveReview, saveRules, saveTimeline,
@@ -120,68 +121,68 @@ function RulesEditor({ rules, onSave }: { rules: SpellRule[]; onSave: (r: SpellR
 
 // ================= Listen =================
 export type Para = { id: string; text: string }
-function chunks(t: string): string[] {
-  const parts = t.replace(/\s+/g, ' ').match(/[^.!?।]+[.!?।"”’]*\s*/g) ?? [t]
-  const out: string[] = []
-  for (const p of parts) { const last = out[out.length - 1]; if (last && last.length + p.length < 200) out[out.length - 1] = last + p; else out.push(p) }
-  return out.map(s => s.trim()).filter(Boolean)
-}
-/** Reads the chapter aloud with the browser's own voices (free, nothing leaves the device but what the browser's voice needs). */
-export function ListenBar({ paras, lang, onLang, onAt }: { paras: Para[]; lang: 'ta' | 'en'; onLang: (l: 'ta' | 'en') => void; onAt: (id: string | null) => void }) {
-  const ok = typeof window !== 'undefined' && 'speechSynthesis' in window
+/** A slim player fixed to the foot of the screen. Voice, language and speed sit behind the settings button. */
+export function ListenPlayer({ paras, lang, onLang, onAt, onClose }: { paras: Para[]; lang: Lang; onLang: (l: Lang) => void; onAt: (id: string | null) => void; onClose: () => void }) {
+  const [s, setS] = useState<VoiceSettings>(loadSettings)
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([])
   const [state, setState] = useState<'idle' | 'playing' | 'paused'>('idle')
-  const [rate, setRate] = useState(() => Number(localStorage.getItem('sd-rate')) || 1)
-  const [pick, setPick] = useState<Record<string, string>>(() => { try { return JSON.parse(localStorage.getItem('sd-voice') || '{}') } catch { return {} } })
-  const run = useRef(0), at = useRef(0)
-  useEffect(() => {
-    if (!ok) return
-    const f = () => setVoices(speechSynthesis.getVoices()); f()
-    speechSynthesis.addEventListener('voiceschanged', f)
-    return () => { speechSynthesis.removeEventListener('voiceschanged', f); run.current++; speechSynthesis.cancel() }
-  }, [ok])
-  useEffect(() => () => onAt(null), [onAt])
-  const mine = voices.filter(v => v.lang.toLowerCase().startsWith(lang))
-  const sorted = [...mine].sort((a, b) => Number(b.lang.toLowerCase().endsWith('in')) - Number(a.lang.toLowerCase().endsWith('in')))
-  const voice = sorted.find(v => v.name === pick[lang]) ?? sorted[0]
-  const stop = () => { run.current++; if (ok) speechSynthesis.cancel(); setState('idle'); onAt(null) }
-  const play = (from = at.current) => {
-    if (!ok) return
-    const token = ++run.current
-    speechSynthesis.cancel(); setState('playing')
-    const say = (i: number) => {
-      if (token !== run.current) return
-      if (i >= paras.length) { at.current = 0; setState('idle'); onAt(null); return }
-      at.current = i; onAt(paras[i].id)
-      const list = chunks(paras[i].text)
-      const next = (k: number) => {
-        if (token !== run.current) return
-        if (k >= list.length) { say(i + 1); return }
-        const u = new SpeechSynthesisUtterance(list[k])
-        u.lang = voice?.lang ?? (lang === 'ta' ? 'ta-IN' : 'en-IN'); if (voice) u.voice = voice; u.rate = rate
-        u.onend = () => next(k + 1); u.onerror = () => next(k + 1)
-        speechSynthesis.speak(u)
-      }
-      next(0)
+  const [idx, setIdx] = useState(0)
+  const [gear, setGear] = useState(false)
+  const [err, setErr] = useState('')
+  const sp = useRef<Speaker | null>(null)
+  const run = useRef(0)
+  useEffect(() => { getVoices().then(setVoices); const f = () => setVoices(speechSynthesis.getVoices()); speechSynthesis?.addEventListener?.('voiceschanged', f); return () => { speechSynthesis?.removeEventListener?.('voiceschanged', f) } }, [])
+  useEffect(() => { if (sp.current) { sp.current.s = s; sp.current.voices = voices } else sp.current = new Speaker(s, voices) }, [s, voices])
+  useEffect(() => () => { run.current++; sp.current?.stop(); onAt(null) }, [onAt])
+  const upd = (n: VoiceSettings) => { setS(n); saveSettings(n) }
+  const play = async (from = idx) => {
+    const sk = sp.current; if (!sk || !paras.length) return
+    const me = ++run.current; sk.stop(); setErr(''); setState('playing')
+    for (let i = Math.max(0, Math.min(from, paras.length - 1)); i < paras.length; i++) {
+      if (me !== run.current) return
+      setIdx(i); onAt(paras[i].id)
+      if (paras[i + 1]) sk.prefetch(paras[i + 1].text, lang)
+      try { await sk.speak(paras[i].text, lang) } catch (e) { if (me === run.current) { setErr(msg(e)); setState('idle') } return }
     }
-    say(Math.min(from, Math.max(0, paras.length - 1)))
+    if (me === run.current) { setState('idle'); setIdx(0); onAt(null) }
   }
-  const pause = () => { speechSynthesis.pause(); setState('paused') }
-  const resume = () => { speechSynthesis.resume(); setState('playing') }
-  if (!ok) return <p className="tiny muted">This browser can't read aloud.</p>
+  const stop = () => { run.current++; sp.current?.stop(); setState('idle'); onAt(null) }
+  const ranked = rankVoices(voices, lang)
+  const bv = sp.current?.browserVoice(lang) ?? ranked[0]
+  const azureOn = s.engine === 'azure' && !!s.azure.key && !!s.azure.region
+  const robotic = !azureOn && voices.length > 0 && !isNatural(bv, lang)
+  const preview = async () => { stop(); const sk = sp.current; if (!sk) return; try { await sk.speak(lang === 'ta' ? 'வணக்கம். இது என் கதையின் ஒரு பகுதி.' : 'Hello. This is how your story will sound.', lang) } catch (e) { setErr(msg(e)) } }
   return (
-    <div className="listen card">
-      <strong className="small">Listen</strong>
-      <span className="seg"><button aria-pressed={lang === 'ta'} onClick={() => { stop(); onLang('ta') }}>தமிழ்</button><button aria-pressed={lang === 'en'} onClick={() => { stop(); onLang('en') }}>English</button></span>
-      {state === 'idle' && <button className="btn sm primary" onClick={() => play()} disabled={!paras.length}>▶ {at.current ? 'Carry on' : 'Play'}</button>}
-      {state === 'playing' && <button className="btn sm" onClick={pause}>⏸ Pause</button>}
-      {state === 'paused' && <button className="btn sm primary" onClick={resume}>▶ Resume</button>}
-      {state !== 'idle' && <button className="btn sm ghost" onClick={stop}>■ Stop</button>}
-      <button className="btn sm ghost" title="Back one paragraph" onClick={() => play(Math.max(0, at.current - 1))} disabled={!paras.length}>⏮</button>
-      <button className="btn sm ghost" title="Next paragraph" onClick={() => play(at.current + 1)} disabled={!paras.length}>⏭</button>
-      <label className="inl tiny">Speed<select value={rate} onChange={e => { const r = Number(e.target.value); setRate(r); localStorage.setItem('sd-rate', String(r)); if (state === 'playing') setTimeout(() => play(), 0) }}>{[0.75, 0.9, 1, 1.15, 1.3].map(r => <option key={r} value={r}>{r}×</option>)}</select></label>
-      {sorted.length > 1 && <label className="inl tiny">Voice<select value={voice?.name} onChange={e => { const p = { ...pick, [lang]: e.target.value }; setPick(p); localStorage.setItem('sd-voice', JSON.stringify(p)) }}>{sorted.map(v => <option key={v.name} value={v.name}>{v.name}</option>)}</select></label>}
-      {voices.length > 0 && !mine.length && <span className="tiny warn">This browser has no {lang === 'ta' ? 'Tamil' : 'English'} voice installed, so it may read badly. Chrome on Android usually has a Tamil voice; on Windows, add Tamil under Settings, Time and language, Speech.</span>}
+    <div className="player" role="region" aria-label="Listen">
+      <div className="player-row">
+        {state === 'playing' ? <button className="pbtn main" title="Pause" onClick={() => { sp.current?.pause(); setState('paused') }}>⏸</button>
+          : state === 'paused' ? <button className="pbtn main" title="Resume" onClick={() => { sp.current?.resume(); setState('playing') }}>▶</button>
+          : <button className="pbtn main" title="Play" onClick={() => play()} disabled={!paras.length}>▶</button>}
+        <button className="pbtn" title="Back one paragraph" onClick={() => play(idx - 1)} disabled={!paras.length}>⏮</button>
+        <button className="pbtn" title="Next paragraph" onClick={() => play(idx + 1)} disabled={!paras.length}>⏭</button>
+        <span className="player-pos tiny">{paras.length ? `${idx + 1} / ${paras.length}` : 'Nothing to read'}</span>
+        <span className="player-bar"><i style={{ width: `${paras.length ? Math.round(((idx + (state === 'idle' && idx === 0 ? 0 : 1)) / paras.length) * 100) : 0}%` }} /></span>
+        <span className="seg sm"><button aria-pressed={lang === 'ta'} onClick={() => { stop(); onLang('ta') }}>த</button><button aria-pressed={lang === 'en'} onClick={() => { stop(); onLang('en') }}>EN</button></span>
+        <button className={`pbtn ${gear ? 'on' : ''}`} title="Voice and speed" aria-expanded={gear} onClick={() => setGear(!gear)}>⚙</button>
+        <button className="pbtn" title="Close the player" onClick={() => { stop(); onClose() }}>✕</button>
+      </div>
+      {err && <p className="tiny error">{err}</p>}
+      {robotic && !gear && <p className="tiny warn player-tip">These voices sound robotic. Open Story Desk in Microsoft Edge for natural voices, or add an Azure voice in ⚙.</p>}
+      {gear && (
+        <div className="player-gear">
+          <span className="seg sm"><button aria-pressed={s.engine === 'browser'} onClick={() => upd({ ...s, engine: 'browser' })}>Browser voices</button><button aria-pressed={s.engine === 'azure'} onClick={() => upd({ ...s, engine: 'azure' })}>Azure neural</button></span>
+          {s.engine === 'browser' ? (
+            <label className="inl tiny">Voice<select value={bv?.name ?? ''} onChange={e => upd({ ...s, browser: { ...s.browser, [lang]: e.target.value } })}>{ranked.map(v => <option key={v.name} value={v.name}>{voiceLabel(v)}{isNatural(v, lang) ? ' ✓' : ''}</option>)}</select></label>
+          ) : (
+            <>
+              <label className="inl tiny">Voice<select value={s.azure[lang]} onChange={e => upd({ ...s, azure: { ...s.azure, [lang]: e.target.value } })}>{AZURE_VOICES[lang].map(v => <option key={v.id} value={v.id}>{v.label}</option>)}</select></label>
+              <label className="inl tiny">Key<input type="password" autoComplete="off" defaultValue={s.azure.key} placeholder="Azure Speech key" onBlur={e => upd({ ...s, azure: { ...s.azure, key: e.target.value.trim() } })} /></label>
+              <label className="inl tiny">Region<input defaultValue={s.azure.region} placeholder="centralindia" onBlur={e => upd({ ...s, azure: { ...s.azure, region: e.target.value.trim() } })} /></label>
+            </>)}
+          <label className="inl tiny">Speed<select value={s.rate} onChange={e => upd({ ...s, rate: Number(e.target.value) })}>{[0.75, 0.9, 1, 1.1, 1.25, 1.5].map(r => <option key={r} value={r}>{r}×</option>)}</select></label>
+          <button className="btn sm" onClick={preview}>Preview</button>
+          <p className="tiny muted">{s.engine === 'azure' ? 'Azure reads the chapter with your own Speech resource; the free tier covers about 500,000 characters a month. The key stays in this browser only. The text goes to Microsoft to be spoken.' : 'Voices marked ✓ sound natural. Edge has free natural voices for Tamil and English (Pallavi, Valluvar, Neerja, Prabhat); online voices send the text to Microsoft or Google to be spoken.'}</p>
+        </div>)}
     </div>
   )
 }

@@ -623,7 +623,21 @@ label.inl { display: inline-flex; align-items: center; gap: 6px; margin: 0; font
 .rules { display: grid; gap: 8px }
 .rules input { min-width: 0; flex: 1 }
 .rules input.num, input.num { width: 90px; flex: 0 0 auto }
-.listen { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; margin: 6px 0 14px; position: sticky; top: 8px; z-index: 5 }
+.player { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); width: min(680px, calc(100vw - 24px)); z-index: 35; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 10px 40px rgba(0,0,0,.35); padding: 8px 10px; display: grid; gap: 6px; animation: rise .2s ease both }
+.player-row { display: flex; align-items: center; gap: 6px }
+.pbtn { width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel2); color: var(--text); cursor: pointer; display: grid; place-items: center; font-size: .9rem; flex: 0 0 auto }
+.pbtn.main { width: 40px; height: 40px; background: var(--accent); color: var(--on-accent); border-color: var(--accent) }
+.pbtn.on { border-color: var(--accent); color: var(--accent2) }
+.pbtn:disabled { opacity: .45; cursor: default }
+.player-pos { color: var(--muted); white-space: nowrap }
+.player-bar { flex: 1; height: 4px; background: var(--panel2); border-radius: 4px; overflow: hidden; min-width: 30px }
+.player-bar i { display: block; height: 100%; background: var(--accent) }
+.player-gear { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; border-top: 1px solid var(--line); padding-top: 8px }
+.player-gear input { width: 150px }
+.player-gear p { flex-basis: 100%; margin: 0 }
+.player-tip { margin: 0 }
+.seg.sm button { padding: 3px 9px; font-size: .8rem }
+.reader { padding-bottom: 120px }
 .reader .speaking, .reader .pairread.speaking { background: var(--soft); outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 6px }
 .warn { color: #c9862b }
 .contests { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)) }
@@ -669,6 +683,7 @@ label.inl { display: inline-flex; align-items: center; gap: 6px; margin: 0; font
 @media (max-width: 820px) {
   .export-grid { grid-template-columns: 1fr }
   .contests { grid-template-columns: 1fr }
-  .listen { top: 0 }
+  .player { bottom: 8px; padding: 6px 8px }
+  .player-pos { display: none }
   .tl-land { min-width: 100px }
 }
