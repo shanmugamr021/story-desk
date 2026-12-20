@@ -6,12 +6,13 @@ import { signIn, signOutNow, watchUser } from './data'
 import { Library } from './Library'
 import { StoryPage } from './StoryPage'
 
-/** #/ is the library, #/s/<story> a story, #/s/<story>/<part> a part of it. */
+/** #/ is the library, #/s/<story> a story, #/s/<story>/<part> a part of it, #/s/<story>/<part>/<scene> a scene in a chapter. */
 function useRoute() {
   const [h, setH] = useState(location.hash)
   useEffect(() => { const f = () => setH(location.hash); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])
-  const m = h.match(/^#\/s\/([^/]+)(?:\/([^/]+))?/)
-  return m ? { story: decodeURIComponent(m[1]), part: m[2] ? decodeURIComponent(m[2]) : undefined } : { story: undefined, part: undefined }
+  const m = h.match(/^#\/s\/([^/]+)(?:\/([^/]+))?(?:\/([^/]+))?/)
+  const d = (x?: string) => x ? decodeURIComponent(x) : undefined
+  return m ? { story: d(m[1]), part: d(m[2]), scene: d(m[3]) } : { story: undefined, part: undefined, scene: undefined }
 }
 export const go = (story?: string, part?: string) => { location.hash = story ? `#/s/${encodeURIComponent(story)}${part ? '/' + encodeURIComponent(part) : ''}` : '#/' }
 
@@ -34,7 +35,7 @@ export function App() {
   )
   return (
     <Shell user={user}>
-      {r.story ? <StoryPage id={r.story} partId={r.part} /> : <Library />}
+      {r.story ? <StoryPage id={r.story} partId={r.part} sceneId={r.scene} /> : <Library />}
     </Shell>
   )
 }

@@ -1,17 +1,22 @@
-// One story: its parts in a side list, and the part open to read, write, compare versions or restore one.
+// One story: its manuscript (chapters with scenes), any other working parts, and an archive for old drafts and chats.
 // Modelled on the story writing page of AI Director Studio (SceneCraft).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { go } from './App'
+import { ChapterView, dirtyRef, leaveOk, scenesOf } from './Chapter'
 import {
-  addPart, deletePart, deleteStory, getStory, KINDS, listParts, listVersions, PART_KINDS, reorder, savePart, saveStory, STATUSES, words,
-  type Kind, type Part, type PartKind, type Story, type Version,
+  addPart, deletePart, deleteStory, getStory, KINDS, listParts, listVersions, PART_KINDS, partText, reorder, savePart, saveStory, setArchived, STATUSES, words,
+  type Kind, type Part, type Story, type Version,
 } from './data'
 import { msg } from './Library'
+import { emptyScene, textToScenes } from './scenes'
 import { diff, download, exportText, exportWord, fmtDate, fmtTime, isTamil, ONE, safeName } from './util'
 
 type Tab = 'read' | 'write' | 'versions'
+const enc = encodeURIComponent
+const link = (s: string, p?: string, sc?: string) => `#/s/${enc(s)}${p ? '/' + enc(p) : ''}${sc ? '/' + enc(sc) : ''}`
+const kindLabel = (k: string) => PART_KINDS.find(x => x.id === k)?.label.replace(/s$/, '').replace('Plans and note', 'Plan or note') ?? k
 
-export function StoryPage({ id, partId }: { id: string; partId?: string }) {
+export function StoryPage({ id, partId, sceneId }: { id: string; partId?: string; sceneId?: string }) {
   const [story, setStory] = useState<Story | null | undefined>(undefined)
   const [parts, setParts] = useState<Part[]>([])
   const [err, setErr] = useState('')
@@ -27,11 +32,14 @@ export function StoryPage({ id, partId }: { id: string; partId?: string }) {
   const cur = parts.find(p => p.id === partId)
   return (
     <div className="story-page">
-      <nav className="crumbs"><a href="#/">My stories</a> <span>›</span> <a href={`#/s/${encodeURIComponent(id)}`} lang={isTamil(story.title) ? 'ta' : undefined}>{story.title}</a>{cur && <> <span>›</span> <span>{cur.title}</span></>}</nav>
+      <nav className="crumbs"><a href="#/">My stories</a> <span>›</span> <a href={link(id)} lang={isTamil(story.title) ? 'ta' : undefined}>{story.title}</a>{cur && <> <span>›</span> <span>{cur.title}</span></>}</nav>
       <div className="split">
-        <PartList story={story} parts={parts} cur={cur} onChange={load} />
+        <PartList story={story} parts={parts} cur={cur} sceneId={sceneId} onChange={load} />
         <section className="pane">
-          {cur ? <PartView key={cur.id} story={story} part={cur} onSaved={load} />
+          {cur
+            ? cur.kind === 'chapter'
+              ? <ChapterView key={cur.id + ':' + cur.updatedAt} story={story} part={cur} sceneId={sceneId} onSaved={load} />
+              : <PartView key={cur.id} story={story} part={cur} onSaved={load} />
             : <Overview story={story} parts={parts} details={details} setDetails={setDetails} onSaved={load} />}
         </section>
       </div>
@@ -39,57 +47,64 @@ export function StoryPage({ id, partId }: { id: string; partId?: string }) {
   )
 }
 
-/** Moving away with unsaved changes asks first. */
-const dirtyRef = { current: false }
-const leaveOk = () => !dirtyRef.current || confirm('Discard unsaved changes?')
 addEventListener('beforeunload', e => { if (dirtyRef.current) e.preventDefault() })
+const guard = (e: { preventDefault: () => void }) => { if (!leaveOk()) e.preventDefault(); else dirtyRef.current = false }
 
-function PartList({ story, parts, cur, onChange }: { story: Story; parts: Part[]; cur?: Part; onChange: () => void }) {
-  const [adding, setAdding] = useState<PartKind | null>(null)
-  const [title, setTitle] = useState('')
+function PartList({ story, parts, cur, sceneId, onChange }: { story: Story; parts: Part[]; cur?: Part; sceneId?: string; onChange: () => void }) {
   const [busy, setBusy] = useState(false)
   const [open, setOpen] = useState(false)
+  const [arch, setArch] = useState(!!cur?.archived)
+  const chapters = parts.filter(p => !p.archived && p.kind === 'chapter')
+  const others = parts.filter(p => !p.archived && p.kind !== 'chapter')
+  const archived = parts.filter(p => p.archived)
   const add = async () => {
-    if (!title.trim() || !adding || !leaveOk()) return
+    if (!leaveOk()) return
+    const name = prompt('Chapter title', `Chapter ${chapters.length + 1}`); if (!name?.trim()) return
     setBusy(true)
-    const p = await addPart(story.id, title.trim(), adding, parts.length)
-    setBusy(false); setAdding(null); setTitle(''); dirtyRef.current = false
+    const p = await addPart(story.id, name.trim(), 'chapter', parts.length, [emptyScene('Scene 1')])
+    setBusy(false); dirtyRef.current = false
     await onChange(); go(story.id, p.id)
   }
   const move = async (d: -1 | 1) => {
     if (!cur) return
-    const i = parts.findIndex(p => p.id === cur.id), j = i + d
-    if (j < 0 || j >= parts.length) return
-    const l = [...parts]; [l[i], l[j]] = [l[j], l[i]]
+    const l = [...parts], i = l.findIndex(p => p.id === cur.id)
+    const peers = l.filter(p => !!p.archived === !!cur.archived && (p.kind === 'chapter') === (cur.kind === 'chapter'))
+    const k = peers.findIndex(p => p.id === cur.id), other = peers[k + d]
+    if (!other) return
+    const j = l.findIndex(p => p.id === other.id); [l[i], l[j]] = [l[j], l[i]]
     await reorder(story.id, l); onChange()
   }
+  const item = (p: Part) => (
+    <div key={p.id}>
+      <a className={`part-link ${cur?.id === p.id && !sceneId ? 'on' : ''}`} href={link(story.id, p.id)} onClick={e => { guard(e); setOpen(false) }}>
+        <span lang={isTamil(p.title) ? 'ta' : undefined}>{p.title}</span><small>{p.words.toLocaleString()}</small>
+      </a>
+      {p.kind === 'chapter' && !p.archived && (cur?.id === p.id || chapters.length <= 3) && (
+        <div className="scene-links">
+          {scenesOf(p).map(s => <a key={s.id} className={`scene-link ${sceneId === s.id ? 'on' : ''}`} href={link(story.id, p.id, s.id)} onClick={e => { if (cur?.id !== p.id) guard(e); setOpen(false) }} lang={isTamil(s.title) ? 'ta' : undefined}>{s.title}</a>)}
+        </div>
+      )}
+    </div>
+  )
   return (
     <aside className={`parts ${open ? 'open' : ''}`}>
-      <button className="parts-toggle btn" onClick={() => setOpen(!open)} aria-expanded={open}>{cur ? cur.title : 'Parts'} · {parts.length}</button>
+      <button className="parts-toggle btn" onClick={() => setOpen(!open)} aria-expanded={open}>{cur ? cur.title : 'Chapters'} · {chapters.length}</button>
       <div className="parts-body">
-        <a className={`part-link ${!cur ? 'on' : ''}`} href={`#/s/${encodeURIComponent(story.id)}`} onClick={e => { if (!leaveOk()) e.preventDefault(); else dirtyRef.current = false; setOpen(false) }}>Overview</a>
-        {PART_KINDS.map(k => {
-          const l = parts.filter(p => p.kind === k.id)
-          return l.length ? (
-            <div key={k.id} className="group">
-              <h4>{k.label} <span>{l.length}</span></h4>
-              {l.map(p => (
-                <a key={p.id} className={`part-link ${cur?.id === p.id ? 'on' : ''}`} href={`#/s/${encodeURIComponent(story.id)}/${encodeURIComponent(p.id)}`}
-                  onClick={e => { if (!leaveOk()) e.preventDefault(); else dirtyRef.current = false; setOpen(false) }}>
-                  <span lang={isTamil(p.title) ? 'ta' : undefined}>{p.title}</span><small>{p.words.toLocaleString()}</small>
-                </a>
-              ))}
-            </div>
-          ) : null
-        })}
+        <a className={`part-link ${!cur ? 'on' : ''}`} href={link(story.id)} onClick={e => { guard(e); setOpen(false) }}>Overview</a>
+        <div className="group">
+          <h4>Manuscript <span>{chapters.length}</span></h4>
+          {chapters.map(item)}
+          {!chapters.length && <p className="muted tiny pad">No chapters yet.</p>}
+        </div>
+        {others.length > 0 && <div className="group"><h4>Other parts <span>{others.length}</span></h4>{others.map(item)}</div>}
         {cur && <div className="row tight"><button className="btn sm" onClick={() => move(-1)} title="Move up">↑ Up</button><button className="btn sm" onClick={() => move(1)} title="Move down">↓ Down</button></div>}
-        {adding ? (
-          <div className="add">
-            <input autoFocus placeholder={adding === 'chapter' ? 'Chapter title' : 'Title'} value={title} onChange={e => setTitle(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') add(); if (e.key === 'Escape') setAdding(null) }} />
-            <select value={adding} onChange={e => setAdding(e.target.value as PartKind)} aria-label="Kind of part">{PART_KINDS.map(k => <option key={k.id} value={k.id}>{k.label.replace(/s$/, '').replace('Plans and note', 'Plan or note')}</option>)}</select>
-            <div className="row tight"><button className="btn primary sm" disabled={!title.trim() || busy} onClick={add}>Add</button><button className="btn ghost sm" onClick={() => setAdding(null)}>Cancel</button></div>
+        <button className="btn sm" disabled={busy} onClick={add}>+ Add a chapter</button>
+        {archived.length > 0 && (
+          <div className="group archive">
+            <button className="arch-toggle" onClick={() => setArch(!arch)} aria-expanded={arch}>{arch ? '▾' : '▸'} Archive <span>{archived.length}</span></button>
+            {arch && archived.map(item)}
           </div>
-        ) : <button className="btn sm" onClick={() => setAdding('chapter')}>+ Add a chapter or part</button>}
+        )}
       </div>
     </aside>
   )
@@ -97,36 +112,40 @@ function PartList({ story, parts, cur, onChange }: { story: Story; parts: Part[]
 
 function Overview({ story, parts, details, setDetails, onSaved }: { story: Story; parts: Part[]; details: boolean; setDetails: (b: boolean) => void; onSaved: () => void }) {
   const ta = isTamil(story.title)
+  const live = parts.filter(p => !p.archived)
+  const chapters = live.filter(p => p.kind === 'chapter')
+  const nArch = parts.length - live.length
   const exp = (how: 'txt' | 'doc') => {
     const name = safeName(story.title)
-    if (how === 'txt') download(name + '.txt', exportText(story, parts), 'text/plain;charset=utf-8')
-    else download(name + '.doc', exportWord(story, parts), 'application/msword')
+    const body = live.map(p => ({ ...p, text: partText(p.kind === 'chapter' ? { ...p, scenes: scenesOf(p) } : p) }))
+    if (how === 'txt') download(name + '.txt', exportText(story, body), 'text/plain;charset=utf-8')
+    else download(name + '.doc', exportWord(story, body), 'application/msword')
   }
-  const chapters = parts.filter(p => p.kind === 'chapter' || p.kind === 'draft')
+  const first = chapters[0] ?? live[0]
   return (
     <div className="overview">
       <span className="tag">{ONE[story.kind]}</span>
       <h1 lang={ta ? 'ta' : undefined}>{story.title}</h1>
       {story.state && <p className="state">{story.state}</p>}
       {story.summary && <p className="sum big">{story.summary}</p>}
-      <p className="meta">{[story.lang, story.status, `${parts.length} parts`, `${(story.words ?? 0).toLocaleString()} words`, `edited ${fmtDate(story.updatedAt)}`].filter(Boolean).join(' · ')}</p>
-      {story.see && <p>This one lives inside another story: <a href={`#/s/${encodeURIComponent(story.see)}`}>open it</a>.</p>}
+      <p className="meta">{[story.lang, story.status, `${chapters.length} chapters`, `${(story.words ?? 0).toLocaleString()} words`, nArch ? `${nArch} in archive` : '', `edited ${fmtDate(story.updatedAt)}`].filter(Boolean).join(' · ')}</p>
+      {story.see && <p>This one lives inside another story: <a href={link(story.see)}>open it</a>.</p>}
       <div className="row">
-        {chapters[0] && <a className="btn primary" href={`#/s/${encodeURIComponent(story.id)}/${encodeURIComponent(chapters[0].id)}`}>Start reading</a>}
+        {first && <a className="btn primary" href={link(story.id, first.id)}>{chapters.length ? 'Open the manuscript' : 'Open'}</a>}
         <button className="btn" onClick={() => setDetails(!details)} aria-expanded={details}>Edit details</button>
-        {parts.length > 0 && <><button className="btn" onClick={() => exp('doc')}>Word file</button><button className="btn" onClick={() => exp('txt')}>Text file</button></>}
+        {live.length > 0 && <><button className="btn" onClick={() => exp('doc')}>Word file</button><button className="btn" onClick={() => exp('txt')}>Text file</button></>}
         {story.folder && /^https:\/\/(drive|docs)\.google\.com\//.test(story.folder) && <a className="btn ghost" href={story.folder} target="_blank" rel="noopener noreferrer">Drive backup</a>}
       </div>
       {details && <Details story={story} onSaved={() => { setDetails(false); onSaved() }} />}
-      {parts.length > 0 && (
+      {live.length > 0 && (
         <table className="ptable">
           <thead><tr><th>Part</th><th>Kind</th><th>Words</th><th>Edited</th></tr></thead>
-          <tbody>{parts.map(p => (
-            <tr key={p.id}><td><a href={`#/s/${encodeURIComponent(story.id)}/${encodeURIComponent(p.id)}`} lang={isTamil(p.title) ? 'ta' : undefined}>{p.title}</a></td><td>{PART_KINDS.find(k => k.id === p.kind)?.label}</td><td>{p.words.toLocaleString()}</td><td>{fmtDate(p.updatedAt)}</td></tr>
+          <tbody>{live.map(p => (
+            <tr key={p.id}><td><a href={link(story.id, p.id)} lang={isTamil(p.title) ? 'ta' : undefined}>{p.title}</a>{p.kind === 'chapter' && <span className="muted small"> · {scenesOf(p).length} scenes</span>}</td><td>{p.kind === 'chapter' ? 'Chapter' : kindLabel(p.kind)}</td><td>{p.words.toLocaleString()}</td><td>{fmtDate(p.updatedAt)}</td></tr>
           ))}</tbody>
         </table>
       )}
-      {!parts.length && <p className="muted">No parts yet. Use “Add a chapter or part” to start writing.</p>}
+      {!live.length && <p className="muted">No chapters yet. Use “Add a chapter” to start writing{nArch ? ', or open something from the archive' : ''}.</p>}
     </div>
   )
 }
@@ -182,8 +201,14 @@ function PartView({ story, part, onSaved }: { story: Story; part: Part; onSaved:
     }
     addEventListener('keydown', k); return () => removeEventListener('keydown', k)
   }, [save, focus])
+  const toChapter = async () => {
+    if (!leaveOk() || !confirm(`Turn "${saved.title}" into a chapter? Its text is split into scenes and paragraphs, and the text as it is now stays under Versions.`)) return
+    dirtyRef.current = false
+    await savePart(story.id, { ...saved, kind: 'chapter', scenes: textToScenes(saved.text, saved.title), updatedAt: Date.now() }, saved)
+    onSaved()
+  }
   const del = async () => {
-    if (!confirm(`Delete "${saved.title}" and its versions from Story Desk? Your Drive backup stays.`)) return
+    if (!confirm(`Delete "${saved.title}" and its versions from Story Desk for good? This can't be undone here. Your Drive backup stays.`)) return
     dirtyRef.current = false
     await deletePart(story.id, part.id); onSaved(); go(story.id)
   }
@@ -227,7 +252,17 @@ function PartView({ story, part, onSaved }: { story: Story; part: Part; onSaved:
         await savePart(story.id, next, { ...saved, text: saved.text })
         setSaved({ ...next, words: words(v.text) }); setTitle(v.title); setText(v.text); setTab('read'); onSaved()
       }} />}
-      {!focus && <div className="row end"><button className="btn danger sm" onClick={del}>Delete this part</button></div>}
+      {!focus && (
+        <div className="row end">
+          {saved.archived ? <>
+            <button className="btn sm" onClick={async () => { await setArchived(story.id, part.id, false); onSaved() }}>Restore from archive</button>
+            <button className="btn danger sm" onClick={del}>Delete for good</button>
+          </> : <>
+            <button className="btn sm" title="Turn this text into a chapter with scenes and English | Tamil paragraphs" onClick={toChapter}>Use as a chapter</button>
+            <button className="btn ghost sm" onClick={async () => { if (!leaveOk()) return; dirtyRef.current = false; await setArchived(story.id, part.id, true); onSaved(); go(story.id) }}>Move to archive</button>
+          </>}
+        </div>
+      )}
     </div>
   )
 }

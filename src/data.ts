@@ -6,6 +6,7 @@ import {
   persistentMultipleTabManager, query, setDoc, writeBatch, type Firestore,
 } from 'firebase/firestore'
 import { configured, firebaseConfig } from './config'
+import { scenesText, scenesWords, type Scene } from './scenes'
 
 export type Kind = 'novel' | 'short' | 'game' | 'idea' | 'note'
 export const KINDS: { id: Kind; label: string }[] = [
@@ -20,10 +21,15 @@ export const STATUSES = ['idea', 'drafting', 'revising', 'finished', 'submitted'
 
 export interface Story {
   id: string; title: string; kind: Kind; lang?: string; state?: string; summary?: string; status: string
-  order: number; folder?: string; words?: number; parts?: number; see?: string; updatedAt: number
+  order: number; folder?: string; words?: number; parts?: number; see?: string; updatedAt: number; importedAt?: number
 }
-export interface Part { id: string; title: string; kind: PartKind; order: number; text: string; words: number; updatedAt: number }
-export interface Version { id: string; title: string; text: string; words: number; savedAt: number }
+/** A chapter holds scenes (English and Tamil rows); other parts (drafts, notes, chats) hold plain text. Archived parts are kept out of the way. */
+export interface Part { id: string; title: string; kind: PartKind; order: number; text: string; scenes?: Scene[]; archived?: boolean; words: number; updatedAt: number }
+export interface Version { id: string; title: string; text: string; scenes?: Scene[]; words: number; savedAt: number }
+/** Words in a part: its scenes when it has them, else its text. */
+export const partWords = (p: Pick<Part, 'text' | 'scenes'>) => p.scenes?.length ? scenesWords(p.scenes) : words(p.text)
+/** A part's text, scenes flattened, for compare, export and search. */
+export const partText = (p: Pick<Part, 'text' | 'scenes'>, lang: 'en' | 'ta' | 'both' = 'both') => p.scenes?.length ? scenesText(p.scenes, lang) : p.text
 
 export const words = (t: string) => t.split(/\s+/).filter(w => /[\p{L}\p{N}]/u.test(w)).length
 export const slug = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 60) || 'x'
@@ -32,7 +38,7 @@ export function omit<T extends object, K extends keyof T>(o: T, ...keys: K[]): O
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7)
 
 let db: Firestore | null = null
-const app = configured ? initializeApp(firebaseConfig) : null
+export const app = configured ? initializeApp(firebaseConfig) : null
 export const auth = app ? getAuth(app) : null
 if (app) db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) })
 const D = () => { if (!db) throw new Error('Firebase is not set up yet.'); return db }
@@ -71,20 +77,25 @@ export async function listParts(sid: string): Promise<Part[]> {
   const s = await getDocs(parts(sid))
   return s.docs.map(d => ({ ...(d.data() as Omit<Part, 'id'>), id: d.id })).sort((a, b) => a.order - b.order)
 }
+/** Moves a part into or out of the story's archive. */
+export async function setArchived(sid: string, pid: string, archived: boolean) {
+  await setDoc(doc(parts(sid), pid), { archived, updatedAt: Date.now() }, { merge: true }); await totals(sid)
+}
 async function totals(sid: string) {
-  const ps = await listParts(sid)
+  const ps = (await listParts(sid)).filter(p => !p.archived)
   await setDoc(doc(stories(), sid), { words: ps.reduce((a, p) => a + (p.words || 0), 0), parts: ps.length, updatedAt: Date.now() }, { merge: true })
 }
 /** Saves a part. The text it had before is kept as a version, so it can be compared or restored. */
 export async function savePart(sid: string, p: Part, prev?: Part) {
   const b = writeBatch(D())
-  if (prev && (prev.text !== p.text || prev.title !== p.title)) b.set(doc(versions(sid, p.id), newId()), { title: prev.title, text: prev.text, words: prev.words, savedAt: prev.updatedAt || Date.now() })
-  b.set(doc(parts(sid), p.id), { ...omit(p, 'id'), words: words(p.text), updatedAt: Date.now() })
+  const same = prev && prev.title === p.title && prev.text === p.text && JSON.stringify(prev.scenes ?? null) === JSON.stringify(p.scenes ?? null)
+  if (prev && !same) b.set(doc(versions(sid, p.id), newId()), clean({ title: prev.title, text: prev.text, scenes: prev.scenes, words: prev.words, savedAt: prev.updatedAt || Date.now() }))
+  b.set(doc(parts(sid), p.id), clean({ ...omit(p, 'id'), words: partWords(p), updatedAt: Date.now() }))
   await b.commit()
   await totals(sid)
 }
-export async function addPart(sid: string, title: string, kind: PartKind, order: number): Promise<Part> {
-  const p: Part = { id: newId(), title, kind, order, text: '', words: 0, updatedAt: Date.now() }
+export async function addPart(sid: string, title: string, kind: PartKind, order: number, scenes?: Scene[]): Promise<Part> {
+  const p: Part = clean({ id: newId(), title, kind, order, text: '', scenes, words: 0, updatedAt: Date.now() })
   await setDoc(doc(parts(sid), p.id), omit(p, 'id')); await totals(sid)
   return p
 }
@@ -104,34 +115,50 @@ export async function listVersions(sid: string, pid: string): Promise<Version[]>
 }
 
 /** A library file: stories with every part in full. Used to load your library the first time, and as a backup. */
-export interface LibraryFile { format: 'story-desk-1'; stories: (Omit<Story, 'updatedAt' | 'words' | 'parts'> & { parts: Omit<Part, 'updatedAt' | 'words'>[] })[] }
+export interface LibraryFile { format: 'story-desk-1'; version?: number; stories: (Omit<Story, 'updatedAt' | 'words' | 'parts' | 'importedAt'> & { parts: Omit<Part, 'updatedAt' | 'words'>[] })[] }
 
 const enc = new TextEncoder()
 /** Adds the stories in a library file. Stories you already have (same id) are left as they are, so running it twice is safe. */
-export async function importLibrary(f: LibraryFile, onStep: (done: number, total: number, title: string) => void): Promise<{ added: number; skipped: number }> {
+/** True when nobody has changed the story since it was loaded from a file, so a newer file may replace it. */
+async function untouched(s: Story): Promise<boolean> {
+  const ps = await listParts(s.id)
+  if (!ps.length) return true
+  const base = s.importedAt ?? Math.min(...ps.map(p => p.updatedAt))
+  if (s.updatedAt > base + 5000 || ps.some(p => p.updatedAt > base + 5000)) return false
+  for (const p of ps) if (!(await getDocs(query(versions(s.id, p.id), limit(1)))).empty) return false
+  return true
+}
+export async function importLibrary(f: LibraryFile, onStep: (done: number, total: number, title: string) => void, refresh = false): Promise<{ added: number; skipped: number; replaced: number; kept: string[] }> {
   if (f?.format !== 'story-desk-1' || !Array.isArray(f.stories)) throw new Error('This is not a Story Desk library file.')
-  const have = new Set((await listStories()).map(s => s.id))
-  let added = 0, skipped = 0
+  const have = new Map((await listStories()).map(s => [s.id, s]))
+  let added = 0, skipped = 0, replaced = 0
+  const kept: string[] = []
   for (const [i, s] of f.stories.entries()) {
     onStep(i, f.stories.length, s.title)
-    if (have.has(s.id)) { skipped++; continue }
+    const old = have.get(s.id)
+    if (old) {
+      if (!refresh) { skipped++; continue }
+      if (!(await untouched(old))) { kept.push(old.title); continue }
+      for (const p of await listParts(s.id)) await deletePart(s.id, p.id)
+      replaced++
+    }
     const now = Date.now()
     let b = writeBatch(D()), n = 0, size = 0, total = 0
     for (const p of s.parts) {
-      const w = words(p.text), bytes = enc.encode(p.text).length; total += w
+      const w = partWords(p), bytes = enc.encode(p.text).length + (p.scenes ? enc.encode(JSON.stringify(p.scenes)).length : 0); if (!p.archived) total += w
       if (n > 0 && (n >= 400 || size + bytes > 4_000_000)) { await b.commit(); b = writeBatch(D()); n = 0; size = 0 }
-      b.set(doc(parts(s.id), p.id), { title: p.title, kind: p.kind, order: p.order, text: p.text, words: w, updatedAt: now }); n++; size += bytes
+      b.set(doc(parts(s.id), p.id), clean({ title: p.title, kind: p.kind, order: p.order, text: p.text, scenes: p.scenes, archived: p.archived, words: w, updatedAt: now })); n++; size += bytes
     }
-    b.set(doc(stories(), s.id), { ...clean(omit(s, 'id', 'parts')), words: total, parts: s.parts.length, updatedAt: now })
-    await b.commit(); added++
+    b.set(doc(stories(), s.id), { ...clean(omit(s, 'id', 'parts')), words: total, parts: s.parts.filter(p => !p.archived).length, updatedAt: now, importedAt: now })
+    await b.commit(); if (!old) added++
   }
   onStep(f.stories.length, f.stories.length, '')
-  return { added, skipped }
+  return { added, skipped, replaced, kept }
 }
 export async function exportLibrary(): Promise<LibraryFile> {
   const out: LibraryFile = { format: 'story-desk-1', stories: [] }
   for (const s of await listStories()) {
-    out.stories.push({ ...omit(s, 'updatedAt', 'words', 'parts'), parts: (await listParts(s.id)).map(p => omit(p, 'updatedAt', 'words')) })
+    out.stories.push({ ...omit(s, 'updatedAt', 'words', 'parts', 'importedAt'), parts: (await listParts(s.id)).map(p => omit(p, 'updatedAt', 'words')) } as LibraryFile['stories'][number])
   }
   return out
 }

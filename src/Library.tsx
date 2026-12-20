@@ -95,8 +95,13 @@ function Tools({ empty, onDone }: { empty: boolean; onDone: () => void }) {
       const text = await get()
       if (text === null) return
       const data = JSON.parse(text) as LibraryFile
-      const r = await importLibrary(data, (d, t, title) => setStep(title ? `Loading ${d + 1} of ${t}: ${title}` : 'Finishing…'))
-      setStep(`Done: ${r.added} stories added${r.skipped ? `, ${r.skipped} you already had were left as they are` : ''}.`)
+      const refresh = !empty && (data.version ?? 1) >= 2 && confirm('Update your stories to the new layout from this file? Stories you have not changed since loading them are replaced with the new version (chapters, scenes, archive). Any story you have edited stays exactly as it is.')
+      const r = await importLibrary(data, (d, t, title) => setStep(title ? `Loading ${d + 1} of ${t}: ${title}` : 'Finishing…'), refresh)
+      setStep([
+        r.added && `${r.added} stories added`, r.replaced && `${r.replaced} updated to the new layout`,
+        r.skipped && `${r.skipped} you already had were left as they are`,
+        r.kept.length && `${r.kept.length} you had edited were kept as they are (${r.kept.join(', ')})`,
+      ].filter(Boolean).join('; ') + '.')
       onDone()
     } catch (e) { setErr(msg(e)); setStep('') }
   }
