@@ -23,6 +23,7 @@ addEventListener('message', e => {
   if (!okOrigin(e.origin) || !e.source) return
   if (d.format === 'claude-translator-ready') {
     link = { win: e.source as Window, origin: e.origin }
+    try { (e.source as Window).postMessage({ format: 'story-desk-ack' }, e.origin) } catch { /* closed */ }
     subs.forEach(f => f())
     return
   }

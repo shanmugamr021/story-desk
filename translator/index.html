@@ -201,22 +201,29 @@ go.onclick = async () => {
 const SD = 'https://shanmugamr021.github.io'
 const linkState = $('linkstate')
 let queue = Promise.resolve()
+let acked = false, waitT = 0
 $('link').onclick = () => {
-  // Reuse a Story Desk tab this browser already opened from here; otherwise open a new one.
-  let w = null, fresh = false
+  // A Story Desk tab this page opened earlier can be reached again by its name; any other tab can't (the browser keeps them apart).
+  acked = false; clearTimeout(waitT)
+  let w = null
   try { w = window.open('', 'story-desk-linked') } catch {}
-  if (w) { try { if (w.location.href === 'about:blank') { w.location.href = SD + '/story-desk/#/'; fresh = true } } catch { /* an open Story Desk tab */ } }
-  if (!w) { linkState.textContent = 'Your browser blocked the new tab. Allow pop-ups for this page, or use copy and paste above.'; return }
-  if (fresh) { linkState.textContent = 'Opening Story Desk… keep this tab open.'; return }
-  for (const t of [0, 600, 1800]) setTimeout(() => { try { w.postMessage({ format: 'claude-translator-ready', ok: !!sample }, SD) } catch {} }, t)
-  linkState.textContent = 'Reconnected to your open Story Desk tab. Keep this tab open.'
-  try { w.focus() } catch {}
+  if (!w) { linkState.textContent = 'Your browser blocked the new tab. Allow pop-ups for this page, then press the button again.'; return }
+  linkState.textContent = 'Linking…'
+  try { w.postMessage({ format: 'claude-translator-ready', ok: !!sample }, SD) } catch {}
+  waitT = setTimeout(() => {
+    if (acked) return
+    // No Story Desk answered in that tab, so load Story Desk there: it says hello when it opens.
+    try { w.location.href = SD + '/story-desk/#/' } catch {}
+    linkState.textContent = 'Opening a linked Story Desk tab… keep this tab open.'
+    waitT = setTimeout(() => { if (!acked) linkState.textContent = 'Story Desk did not answer. Check that a new Story Desk tab opened, sign in there if asked, then press the button again.' }, 15000)
+  }, 1200)
 }
 addEventListener('message', e => {
   if (e.origin !== SD || !e.source) return
   const d = e.data || {}
   const reply = msg => { try { e.source.postMessage(msg, SD) } catch {} }
-  if (d.format === 'story-desk-hello') { reply({ format: 'claude-translator-ready', ok: !!sample }); linkState.textContent = 'Story Desk is linked. Keep this tab open and don\'t reload it, or the link breaks.'; return }
+  if (d.format === 'story-desk-hello') { reply({ format: 'claude-translator-ready', ok: !!sample }); return }
+  if (d.format === 'story-desk-ack') { acked = true; clearTimeout(waitT); linkState.textContent = 'Linked. Use the Story Desk tab this page opened, and keep this tab open.'; return }
   if (d.format !== 'story-desk-translate' || !Array.isArray(d.rows)) return
   const rows = d.rows.filter(r => r && r.id && String(r.text || '').trim()).slice(0, 400)
   queue = queue.then(async () => {

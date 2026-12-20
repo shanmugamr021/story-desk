@@ -72,7 +72,7 @@ function LinkLost() {
       <span className="badge warn">Claude link lost</span>
       <button className="btn sm" onClick={copy}>{state === 'copied' ? 'Copied' : 'Copy translator link'}</button>
       {state === 'show' && <input className="urlbox" readOnly value={translatorUrl} onFocus={e => e.currentTarget.select()} autoFocus aria-label="Translator address" />}
-      <span className="muted tiny linkhint">{state ? 'Paste it in a new tab (Ctrl+T), then press "Open Story Desk linked to Claude".' : 'Relink in a new tab'}</span>
+      <span className="muted tiny linkhint">{state ? 'Paste it in a new tab (Ctrl+T) and press "Open Story Desk linked to Claude". It opens a new linked Story Desk tab; save here, then close this one.' : 'This tab can\'t be relinked'}</span>
     </span>
   )
 }
