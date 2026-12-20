@@ -44,7 +44,7 @@ export function parseInbox(raw: string): { p?: InboxPayload; error?: string } {
 export async function addToInbox(files: { id: string; name: string; text: string }[]): Promise<{ added: number; known: number }> {
   const have = new Set((await listInbox()).map(x => x.id)); let added = 0
   for (const f of files) {
-    if (have.has(f.id)) continue
+    if (have.has(f.id) || /^readme\b/i.test(f.name)) continue
     const { error } = parseInbox(f.text)
     await setDoc(doc(box(), f.id), { name: f.name, at: Date.now(), state: 'pending', raw: f.text.slice(0, 900000), ...(error ? { error } : {}) }); added++
   }
