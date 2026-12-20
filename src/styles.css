@@ -346,3 +346,13 @@ textarea.cell { color: var(--text) }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important }
 }
+/* Fixes after the live check */
+.assistant { overflow: hidden }
+.ai-log { min-height: 0 }
+.ai-log > * { flex-shrink: 0 }
+.cards { list-style: none; padding: 0; margin: 0 }
+.themetoggle { color: var(--muted) } .themetoggle:hover { color: var(--text) }
+.tablewrap { overflow-x: auto; margin: 0 0 1.05em }
+.ptable.md { margin-top: 0; font: 14px/1.5 var(--sans) }
+.prose ul { margin: 0 0 1.05em 1.2em; padding: 0 }
+.prose li { margin: .2em 0 }

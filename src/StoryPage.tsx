@@ -145,6 +145,9 @@ function Overview({ story, parts, details, setDetails, onSaved }: { story: Story
       {story.see && <p>This one lives inside another story: <a href={link(story.see)}>open it</a>.</p>}
       <div className="row">
         {first && <a className="btn primary" href={link(story.id, first.id)}>{chapters.length ? 'Open the manuscript' : 'Open'}</a>}
+        <a className="btn" href={link(story.id, '_plan')}>Story plan</a>
+        <a className="btn" href={link(story.id, '_issues')}>Issues</a>
+        <a className="btn" href={`#/characters/${enc(story.id)}`}>Characters</a>
         <button className="btn" onClick={() => setDetails(!details)} aria-expanded={details}>Edit details</button>
         {live.length > 0 && <><button className="btn" onClick={() => exp('doc')}>Word file</button><button className="btn" onClick={() => exp('txt')}>Text file</button></>}
         {story.folder && /^https:\/\/(drive|docs)\.google\.com\//.test(story.folder) && <a className="btn ghost" href={story.folder} target="_blank" rel="noopener noreferrer">Drive backup</a>}
@@ -287,6 +290,12 @@ function Prose({ text }: { text: string }) {
     const h = b.match(/^(#{1,4})\s+(.*)$/s)
     if (h) return h[1].length <= 2 ? <h2 key={i}>{inline(h[2])}</h2> : <h3 key={i}>{inline(h[2])}</h3>
     if (/^-{3,}$/.test(b.trim())) return <hr key={i} />
+    const lines = b.split('\n').filter(l => l.trim())
+    if (lines.length > 1 && lines.every(l => l.trim().startsWith('|'))) {
+      const rows = lines.filter(l => !/^\|[\s:|-]+\|?$/.test(l.trim())).map(l => l.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim()))
+      return <div key={i} className="tablewrap"><table className="ptable md"><thead><tr>{rows[0].map((c, j) => <th key={j}>{inline(c)}</th>)}</tr></thead><tbody>{rows.slice(1).map((r, k) => <tr key={k}>{r.map((c, j) => <td key={j}>{inline(c)}</td>)}</tr>)}</tbody></table></div>
+    }
+    if (lines.length && lines.every(l => /^\s*[-*]\s+/.test(l))) return <ul key={i}>{lines.map((l, j) => <li key={j}>{inline(l.replace(/^\s*[-*]\s+/, ''))}</li>)}</ul>
     return <p key={i}>{b.split('\n').map((l, j) => <span key={j}>{j > 0 && <br />}{inline(l)}</span>)}</p>
   })}</div>
 }

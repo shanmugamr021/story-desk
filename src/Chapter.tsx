@@ -226,7 +226,7 @@ export function ChapterView({ story, part, sceneId, onSaved }: { story: Story; p
           <p className="meta">{words.toLocaleString()} words · <button className="link" onClick={() => exp('doc', lang)}>Word file</button> · <button className="link" onClick={() => exp('txt', lang)}>Text file</button></p>
           {scenes.map(s => (
             <section key={s.id} id={'scene-' + s.id}>
-              <h2 lang={isTamilPara(s.title) ? 'ta' : undefined}>{s.title}</h2>
+              {!(scenes.length === 1 && s.title.trim() === title.trim()) && <h2 lang={isTamilPara(s.title) ? 'ta' : undefined}>{s.title}</h2>}
               {s.rows.map(r => lang === 'both' && r.en && r.ta
                 ? <div key={r.id} className="pairread"><p>{r.en}</p><p lang="ta">{r.ta}</p></div>
                 : <p key={r.id} lang={(lang === 'ta' ? r.ta || r.en : r.en || r.ta) === r.ta ? 'ta' : undefined}>{lang === 'ta' ? r.ta || r.en : r.en || r.ta}</p>)}

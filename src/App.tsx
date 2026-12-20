@@ -48,7 +48,9 @@ function Shell({ user, children }: { user?: User; children: React.ReactNode }) {
     <>
       <header className="top">
         <a href="#/" className="brand"><span className="logo" aria-hidden>✒</span> Story Desk</a>
+        {user && <a href="#/" className="toplink">My stories</a>}
         {user && <a href="#/characters" className="toplink">Characters</a>}
+        {user && !openedByTranslator() && <a href={translatorUrl} className="toplink" target="_blank" rel="noopener">Claude translator ↗</a>}
         <ClaudeBadge />
         <ThemeToggle />
         {user && <span className="who">{user.displayName ?? user.email}<button className="btn ghost sm" onClick={() => signOutNow()}>Sign out</button></span>}
@@ -84,5 +86,11 @@ function LinkLost() {
 function ThemeToggle() {
   const [t, setT] = useState(() => document.documentElement.dataset.theme || 'light')
   const flip = () => { const n = t === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = n; try { localStorage.setItem('sd-theme', n) } catch { /* private mode */ } setT(n) }
-  return <button className="btn ghost themetoggle" title={t === 'dark' ? 'Light theme' : 'Dark theme'} aria-label={t === 'dark' ? 'Light theme' : 'Dark theme'} onClick={flip}>{t === 'dark' ? '☀' : '☾'}</button>
+  return (
+    <button className="btn ghost themetoggle" title={t === 'dark' ? 'Light theme' : 'Dark theme'} aria-label={t === 'dark' ? 'Light theme' : 'Dark theme'} onClick={flip}>
+      {t === 'dark'
+        ? <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>
+        : <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" /></svg>}
+    </button>
+  )
 }
