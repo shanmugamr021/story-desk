@@ -1,6 +1,14 @@
 // What changed in Story Desk, newest first. Add an entry with each release; the footer shows the top version.
 export interface Release { version: string; date: string; title: string; items: string[] }
 export const RELEASES: Release[] = [
+  { version: '1.21', date: '2026-12-20', title: 'Writing tools and book reviews', items: [
+    "Continuity check on each story: your own spelling rules, names spelt two ways, and, with Claude, timeline slips and dropped threads. Each finding can become an issue.",
+    'Listen: any chapter can be read aloud in Tamil or English with your browser voices, following along paragraph by paragraph.',
+    'Contests: each contest with its deadline and word limit, a live word count of the story you pick, and a clean entry file (Word, PDF or text).',
+    'Timeline: the eras and lands of a story, with each chapter pinned to its land and year.',
+    'Manuscript for a publisher: a book you are making as one Word file or PDF, with a title page, contents and each story on a new page.',
+    'Book reviews: write reviews from any book on your shelf, keep drafts, and browse, sort and search them all on the Reviews page.',
+  ] },
   { version: '1.20', date: '2026-12-20', title: 'Story Play', items: [
     'Story Play: scene-writing practice as a game. Claude invents a woman with her own life and a place; you play your hero and try to win her over.',
     'An affinity meter moves with every move, with her reason in a line and a short note on your dialogue, tension and subtext.',

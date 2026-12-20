@@ -610,3 +610,65 @@ label.inl { display: inline-flex; align-items: center; gap: 6px; margin: 0; font
 .playcard { border-top: 3px solid #f472b6 }
 .storypick .link { display: block; text-align: left; padding: 4px 0 }
 @media (max-width: 820px) { .scene { padding: 14px; font-size: 16px } }
+
+/* ---- Writing tools: continuity, listen, contests, timeline, export, reviews ---- */
+.tool-page { display: grid; gap: 12px; align-content: start }
+.tool-page h1.ptitle2 { margin: 0 }
+.cont-list, .revlist, .tl-loose, .ex-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px }
+.cont { display: grid; gap: 6px; border-left: 4px solid var(--accent) }
+.cont.k-spelling { border-left-color: var(--danger) }
+.cont.k-name { border-left-color: #c9862b }
+.cont.k-thread { border-left-color: #7c6cf0 }
+.cont.k-timeline { border-left-color: #2f9e6e }
+.rules { display: grid; gap: 8px }
+.rules input { min-width: 0; flex: 1 }
+.rules input.num, input.num { width: 90px; flex: 0 0 auto }
+.listen { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; margin: 6px 0 14px; position: sticky; top: 8px; z-index: 5 }
+.reader .speaking, .reader .pairread.speaking { background: var(--soft); outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 6px }
+.warn { color: #c9862b }
+.contests { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)) }
+.contest { display: grid; gap: 8px; align-content: start }
+.contest h3 { margin: 0; font-size: 1.05rem }
+.contest.st-result { opacity: .75 }
+.count-line { font-size: .95rem }
+.count-line b { font-size: 1.4rem }
+.count-line .good { color: var(--ok) } .count-line .bad { color: var(--danger) } .count-line .warn { color: #c9862b }
+.proj-bar i.bad { background: var(--danger) }
+.pre { white-space: pre-wrap }
+.eras { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch }
+.era { display: flex; gap: 8px; align-items: center; flex: 1 1 220px }
+.era > div { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; flex: 1; height: 100% }
+.era.gap > div { border-style: dashed; background: transparent }
+.era p { margin: 4px 0 0 }
+.era-arrow { color: var(--muted); font-size: 1.2rem }
+.tl-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px }
+.tl-grid { border-collapse: collapse; min-width: 100% }
+.tl-grid th, .tl-grid td { border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); padding: 6px; vertical-align: top; text-align: left }
+.tl-grid thead th { position: sticky; top: 0; background: var(--panel2); font-size: .78rem; white-space: nowrap }
+.tl-grid thead th .tiny { display: block; font-weight: 400 }
+.tl-land { position: sticky; left: 0; background: var(--panel); min-width: 130px; border-left: 5px solid var(--c) !important; z-index: 1 }
+.tl-land span { display: block }
+.tl-grid td { min-width: 120px }
+.tl-chip { display: block; width: 100%; text-align: left; font-size: .78rem; line-height: 1.3; padding: 5px 7px; margin: 0 0 4px; border-radius: 7px; cursor: pointer; color: var(--text); background: color-mix(in srgb, var(--c) 22%, var(--panel)); border: 1px solid var(--c) }
+.tl-chip.planned { background: transparent; border-style: dashed; color: var(--muted) }
+.tl-loose li { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap }
+.export-grid { display: grid; gap: 14px; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) }
+.ex-list li { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line) }
+.ex-list li.off { opacity: .5 }
+.modal-back.top { z-index: 60 }
+.review-edit textarea { min-height: 220px }
+.bookrev { display: grid; gap: 6px; border-top: 1px solid var(--line); padding-top: 8px }
+.revrow { display: grid; gap: 2px; text-align: left; background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; color: var(--text); cursor: pointer }
+.revcard { display: flex; gap: 12px; width: 100%; text-align: left; color: var(--text); cursor: pointer }
+.revcard .bk-thumb { width: 56px; flex: 0 0 56px }
+.revcard .grow { display: grid; gap: 4px }
+.block { display: block }
+.clamp2, .clamp3 { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden }
+.clamp2 { -webkit-line-clamp: 2 } .clamp3 { -webkit-line-clamp: 3 }
+.pill.draft { background: var(--soft) } .pill.finished { background: color-mix(in srgb, var(--ok) 25%, transparent) }
+@media (max-width: 820px) {
+  .export-grid { grid-template-columns: 1fr }
+  .contests { grid-template-columns: 1fr }
+  .listen { top: 0 }
+  .tl-land { min-width: 100px }
+}

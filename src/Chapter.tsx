@@ -11,6 +11,7 @@ import { ArtPanel } from './Art'
 import { listCharacters, listImages, type Img } from './studio'
 import { claudeLinked, openedByTranslator, translateViaClaude } from './claudeLink'
 import { diff, download, fmtTime, safeName } from './util'
+import { ListenBar } from './Tools'
 
 type Tab = 'write' | 'read' | 'versions'
 type Lang = 'both' | 'en' | 'ta'
@@ -40,6 +41,10 @@ export function ChapterView({ story, part, sceneId, onSaved }: { story: Story; p
   const [pics, setPics] = useState<Img[]>([])
   useEffect(() => { if (!art) listImages({ storyId: story.id }).then(l => setPics(l.filter(i => i.chapterId === part.id && i.kind === 'upload')), () => {}) }, [story.id, part.id, art])
   const [zoom, setZoom] = useState<Img | null>(null)
+  const [hear, setHear] = useState<'ta' | 'en'>(() => (localStorage.getItem('sd-hear') as 'ta' | 'en') || (lang === 'en' ? 'en' : 'ta'))
+  const [speaking, setSpeaking] = useState<string | null>(null)
+  const onAt = useCallback((id: string | null) => { setSpeaking(id); if (id) document.querySelector(`[data-rid="${id}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }) }, [])
+  const hearParas = useMemo(() => scenes.flatMap(s => s.rows.map(r => ({ id: r.id, text: (hear === 'ta' ? r.ta || r.en : r.en || r.ta).trim() }))).filter(p => p.text), [scenes, hear])
   const picFor = (sid?: string) => pics.filter(i => (sid ? i.sceneId === sid : !i.sceneId))
   const [cast, setCast] = useState('')
   useEffect(() => { if (art && !cast) listCharacters().then(l => setCast(l.filter(c => c.storyIds.includes(story.id)).map(c => `${c.name}${c.look ? ': ' + c.look : ''}`).join('; ') || ' '), () => {}) }, [art, cast, story.id])
@@ -232,13 +237,14 @@ export function ChapterView({ story, part, sceneId, onSaved }: { story: Story; p
           <h1 lang={isTamilPara(title) ? 'ta' : undefined}>{title}</h1>
           {picFor()[0] && <Illustration img={picFor()[0]} onOpen={() => setZoom(picFor()[0])} />}
           <p className="meta">{words.toLocaleString()} words · <button className="link" onClick={() => exp('doc', lang)}>Word file</button> · <button className="link" onClick={() => exp('txt', lang)}>Text file</button></p>
+          <ListenBar paras={hearParas} lang={hear} onLang={l => { setHear(l); localStorage.setItem('sd-hear', l) }} onAt={onAt} />
           {scenes.map(s => (
             <section key={s.id} id={'scene-' + s.id}>
               {!(scenes.length === 1 && s.title.trim() === title.trim()) && <h2 lang={isTamilPara(s.title) ? 'ta' : undefined}>{s.title}</h2>}
               {picFor(s.id)[0] && <Illustration img={picFor(s.id)[0]} onOpen={() => setZoom(picFor(s.id)[0])} />}
               {s.rows.map(r => lang === 'both' && r.en && r.ta
-                ? <div key={r.id} className="pairread"><p>{r.en}</p><p lang="ta">{r.ta}</p></div>
-                : <p key={r.id} lang={(lang === 'ta' ? r.ta || r.en : r.en || r.ta) === r.ta ? 'ta' : undefined}>{lang === 'ta' ? r.ta || r.en : r.en || r.ta}</p>)}
+                ? <div key={r.id} data-rid={r.id} className={`pairread ${speaking === r.id ? 'speaking' : ''}`}><p>{r.en}</p><p lang="ta">{r.ta}</p></div>
+                : <p key={r.id} data-rid={r.id} className={speaking === r.id ? 'speaking' : undefined} lang={(lang === 'ta' ? r.ta || r.en : r.en || r.ta) === r.ta ? 'ta' : undefined}>{lang === 'ta' ? r.ta || r.en : r.en || r.ta}</p>)}
             </section>
           ))}
         </article>

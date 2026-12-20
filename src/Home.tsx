@@ -202,7 +202,7 @@ function ProjectCard({ p, stories, partsBy, onEdit }: { p: Project; stories: Sto
   const items = p.storyIds.map(id => stories.find(s => s.id === id)).filter(Boolean) as Story[]
   return (
     <section className="card proj">
-      <div className="row between tight"><span className="tag">{p.kind === 'novel' ? 'novel' : 'short story collection'}</span><button className="link small" onClick={onEdit}>Edit</button></div>
+      <div className="row between tight"><span className="tag">{p.kind === 'novel' ? 'novel' : 'short story collection'}</span><span className="row tight"><a className="link small" href={`#/export/${enc(p.id)}`}>Manuscript</a><button className="link small" onClick={onEdit}>Edit</button></span></div>
       <h3 className="proj-title" lang={isTamil(p.title) ? 'ta' : undefined}>{p.title}</h3>
       {p.note && <p className="small muted">{p.note}</p>}
       <div className="proj-bar"><i style={{ width: `${pct}%` }} /></div>

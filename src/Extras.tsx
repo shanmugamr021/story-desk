@@ -10,6 +10,7 @@ import { scenesOf } from './Chapter'
 import { applyImport, listBookVersions, parseBooks, planImport, restoreBooks, type BookVersion, type Plan as ImportPlan } from './bookImport'
 import { pickDataFile } from './drive'
 import { askInChat } from './askBus'
+import { BookReviews } from './Tools'
 import {
   BOOK_STATUSES, deleteBook, listBooks, saveBook, setBookCover, findCover, shrinkCover, coverKey, setCoverKey, type Book,
   clashes, deleteCharacter, deleteIssue, getPlan, ISSUE_KINDS, listCharacters, listIssues, saveCharacter, saveIssue, savePlan,
@@ -427,7 +428,7 @@ export const coverTitle = (s: string) => s.replace(/\([^)]*\)?/g, ' ').replace(/
 export const coverAuthor = (s = '') => s.replace(/^by\s+/i, '').replace(/\((author|editor|translator)\)/gi, '').replace(/\s+/g, ' ').replace(/[\s,]+$/, '').trim()
 const HUES = [12, 28, 200, 215, 160, 280, 340, 45, 190, 250]
 /** The book's cover, or a plain printed-style cover with its title and author. */
-function Cover({ b }: { b: Pick<Book, 'title' | 'author' | 'cover'> }) {
+export function Cover({ b }: { b: Pick<Book, 'title' | 'author' | 'cover'> }) {
   const [bad, setBad] = useState(false)
   if (b.cover && !bad) return <img className="cover" src={b.cover} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBad(true)} />
   const h = HUES[[...b.title].reduce((a, c) => a + c.charCodeAt(0), 0) % HUES.length]
@@ -586,6 +587,7 @@ export function BooksPage() {
       </div>
       <div className="row tight booktools"><input value={q} onChange={e => setQ(e.target.value)} placeholder="Search books, authors or tags" />
         <span className="seg"><button aria-pressed={view === 'shelf'} onClick={() => pickView('shelf')}>Shelf</button><button aria-pressed={view === 'list'} onClick={() => pickView('list')}>List</button></span>
+        <a className="btn" href="#/reviews">Reviews</a>
         <button className="btn" onClick={() => setImp(!imp)}>Import from Bookmory</button>
         <button className="btn primary" onClick={() => setEdit({ title: '', author: '', status: 'to read' })}>Add book</button></div>
       <div className="row tight bookfilters">
@@ -629,6 +631,7 @@ export function BooksPage() {
           <CoverField book={edit} onChange={c => setEdit({ ...edit, ...c })} />
           <label>Tags<input value={edit.tags ?? ''} onChange={e => setEdit({ ...edit, tags: e.target.value })} /></label>
           <label>Notes<textarea rows={2} value={edit.notes ?? ''} onChange={e => setEdit({ ...edit, notes: e.target.value })} /></label>
+          {edit.id && <BookReviews book={edit as Book} books={all} />}
           <div className="row tight"><button className="btn primary" disabled={!edit.title.trim()} onClick={save}>Save</button><button className="btn ghost" onClick={() => setEdit(null)}>Cancel</button>
             {edit.id && <button className="link danger" onClick={async () => { if (confirm(`Delete ${edit.title}?`)) { await deleteBook(edit.id!); setEdit(null); load() } }}>Delete</button>}</div>
         </div>

@@ -11,6 +11,7 @@ import { RELEASES, VERSION } from './changelog'
 import { InboxPage } from './Inbox'
 import { Home } from './Home'
 import { PlayPage } from './Play'
+import { ContestsPage, ExportPage, ReviewsPage } from './Tools'
 import { listInbox } from './inbox'
 
 /** #/ is the library, #/s/<story> a story, #/s/<story>/<part> a part of it, #/s/<story>/<part>/<scene> a scene in a chapter. */
@@ -20,7 +21,7 @@ function useRoute() {
   const m = h.match(/^#\/s\/([^/]+)(?:\/([^/]+))?(?:\/([^/]+))?/)
   const d = (x?: string) => x ? decodeURIComponent(x) : undefined
   const c = h.match(/^#\/characters(?:\/([^/]+))?/)
-  return m ? { story: d(m[1]), part: d(m[2]), scene: d(m[3]), chars: false, books: false, news: false, inbox: false, lib: false, play: false } : { story: d(c?.[1]), part: undefined, scene: undefined, chars: !!c, books: h.startsWith('#/books'), news: h.startsWith('#/whats-new'), inbox: h.startsWith('#/inbox'), lib: h.startsWith('#/stories'), play: h.startsWith('#/play') }
+  return m ? { story: d(m[1]), part: d(m[2]), scene: d(m[3]), chars: false, books: false, news: false, inbox: false, lib: false, play: false, contests: false, reviews: false, exp: undefined as string | undefined } : { story: d(c?.[1]), part: undefined, scene: undefined, chars: !!c, books: h.startsWith('#/books'), news: h.startsWith('#/whats-new'), inbox: h.startsWith('#/inbox'), lib: h.startsWith('#/stories'), play: h.startsWith('#/play'), contests: h.startsWith('#/contests'), reviews: h.startsWith('#/reviews'), exp: h.startsWith('#/export') ? (d(h.match(/^#\/export\/([^/]+)/)?.[1]) ?? '') : undefined }
 }
 export const go = (story?: string, part?: string) => { location.hash = story ? `#/s/${encodeURIComponent(story)}${part ? '/' + encodeURIComponent(part) : ''}` : '#/stories' }
 
@@ -52,7 +53,7 @@ export function App() {
   return (
     <Shell user={user}>
       {inNote && <p className="note slim innote">{inNote} <button className="link" onClick={() => setInNote('')}>Hide</button></p>}
-      {r.play ? <PlayPage /> : r.inbox ? <InboxPage /> : r.news ? <WhatsNew /> : r.books ? <BooksPage /> : r.chars ? <CharactersPage key={r.story ?? ''} storyId={r.story} /> : r.story ? <StoryPage id={r.story} partId={r.part} sceneId={r.scene} /> : r.lib ? <Library /> : <Home />}
+      {r.exp !== undefined ? <ExportPage projectId={r.exp || undefined} /> : r.contests ? <ContestsPage /> : r.reviews ? <ReviewsPage /> : r.play ? <PlayPage /> : r.inbox ? <InboxPage /> : r.news ? <WhatsNew /> : r.books ? <BooksPage /> : r.chars ? <CharactersPage key={r.story ?? ''} storyId={r.story} /> : r.story ? <StoryPage id={r.story} partId={r.part} sceneId={r.scene} /> : r.lib ? <Library /> : <Home />}
     </Shell>
   )
 }
@@ -68,6 +69,7 @@ function Shell({ user, children }: { user?: User; children: React.ReactNode }) {
           <a href="#/characters" className="toplink">Characters</a>
           <a href="#/books" className="toplink">Books</a>
           <a href="#/play" className="toplink">Story Play</a>
+          <a href="#/contests" className="toplink">Contests</a>
           <InboxLink />
           {!openedByTranslator() && <a href={translatorUrl} className="toplink" target="_blank" rel="noopener">Claude translator ↗</a>}
         </nav>}
