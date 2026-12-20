@@ -78,3 +78,53 @@ export function progressTasks(stories: Story[], partsBy: Record<string, Part[]>,
   while (w.length || f.length) { if (w.length) mixed.push(w.shift()!); if (f.length) mixed.push(f.shift()!) }
   return mixed
 }
+
+/** One book or story at a time. While a focus is set, Today's one hour gives work only from it, every day,
+ *  whatever the weekly rhythm says. `next` is the order you planned for after it. */
+export interface FocusRef { kind: 'story' | 'project'; id: string }
+export interface Focus { current: FocusRef | null; next: FocusRef[]; firstIssue?: string; updatedAt?: number }
+/** Shan's plan of 20 Dec 2026: Nilavin Maraivil first, then the Boundaries collection, The Magic of My Love and Five Lands. */
+export const DEFAULT_FOCUS: Focus = {
+  current: { kind: 'story', id: 'nilavin-maraivil' },
+  next: [{ kind: 'project', id: 'boundaries' }, { kind: 'story', id: 'magic-of-my-love' }, { kind: 'story', id: 'five-lands' }],
+  firstIssue: 'When did the curse begin',
+}
+const focusDoc = () => doc(D(), 'home', 'focus')
+export async function getFocus(): Promise<Focus> {
+  const s = await getDoc(focusDoc())
+  if (!s.exists()) return DEFAULT_FOCUS
+  const v = s.data() as Focus
+  return { current: v.current ?? null, next: v.next ?? [], firstIssue: v.firstIssue, updatedAt: v.updatedAt }
+}
+export async function saveFocus(f: Focus) { await setDoc(focusDoc(), JSON.parse(JSON.stringify({ ...f, updatedAt: Date.now() }))) }
+export const sameRef = (a?: FocusRef | null, b?: FocusRef | null) => !!a && !!b && a.kind === b.kind && a.id === b.id
+export function refTitle(r: FocusRef, stories: Story[], projects: Project[]) {
+  return (r.kind === 'story' ? stories.find(s => s.id === r.id)?.title : projects.find(p => p.id === r.id)?.title) ?? r.id
+}
+export function focusStoryIds(r: FocusRef | null | undefined, projects: Project[]): string[] {
+  if (!r) return []
+  return r.kind === 'story' ? [r.id] : projects.find(p => p.id === r.id)?.storyIds ?? []
+}
+
+/** Tasks from the focus only: its open issues first (the one you chose to start with at the top), then the chapter that most needs words. */
+export function focusTasks(f: Focus, stories: Story[], partsBy: Record<string, Part[]>, issuesBy: Record<string, Issue[]>, projects: Project[]): Task[] {
+  const ids = focusStoryIds(f.current, projects)
+  const fix: Task[] = [], write: Task[] = []
+  const first = (f.firstIssue ?? '').toLowerCase()
+  for (const id of ids) {
+    const s = stories.find(x => x.id === id); if (!s || storyDone(s)) continue
+    const ch = (partsBy[s.id] ?? []).filter(x => x.kind === 'chapter' && !x.archived).sort((a, b) => a.order - b.order)
+    const open = (issuesBy[s.id] ?? []).filter(i => i.status === 'open').sort((a, b) => Number(!!first && b.title.toLowerCase().includes(first)) - Number(!!first && a.title.toLowerCase().includes(first)) || a.at - b.at)
+    for (const i of open) {
+      const c = ch.find(x => x.id === i.chapterId)
+      fix.push({ id: `issue-${s.id}-${i.id}`, storyId: s.id, text: `Fix in ${s.title}${c ? `, ${c.title}` : ''}: ${i.title}`, why: `An open issue in ${s.title}, your focus.`, href: c ? `#/s/${enc(s.id)}/${enc(c.id)}` : `#/s/${enc(s.id)}/_issues`, issue: { title: i.title, detail: i.detail, kind: i.kind, chapterId: i.chapterId } })
+    }
+    const written = ch.filter(c => c.words >= 300)
+    const avg = written.length ? written.reduce((a, c) => a + c.words, 0) / written.length : 0
+    const thin = ch.find(c => c.words < 300) ?? ch.filter(c => avg && c.words < avg * 0.7)[0]
+    if (thin) write.push({ id: `write-${s.id}-${thin.id}-${Math.floor(thin.words / 400)}`, storyId: s.id, text: `Write about 500 words of ${thin.title} in ${s.title}`,
+      why: thin.words < 300 ? `This chapter has only ${thin.words.toLocaleString()} words so far.` : `It has ${thin.words.toLocaleString()} words while your chapters here run about ${Math.round(avg).toLocaleString()}.`, href: `#/s/${enc(s.id)}/${enc(thin.id)}` })
+    else if (!ch.length) write.push({ id: `start-${s.id}`, storyId: s.id, text: `Start the first chapter of ${s.title}`, why: 'It has no chapter in the manuscript yet.', href: `#/s/${enc(s.id)}` })
+  }
+  return [...fix, ...write]
+}

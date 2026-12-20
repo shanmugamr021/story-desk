@@ -9,7 +9,7 @@ import { scenesOf } from './Chapter'
 import { scenesText } from './scenes'
 import { getCheck, listBooks, listIssues, saveBook, type Book, type Issue } from './studio'
 import { listProjects, progressOf, saveProject, ymOf, type Project } from './projects'
-import { getToday, goodProgress, progressTasks, projectFor, saveToday, todayKey, type Task, type Today } from './today'
+import { DEFAULT_FOCUS, focusStoryIds, focusTasks, getFocus, getToday, goodProgress, progressTasks, projectFor, refTitle, sameRef, saveFocus, saveToday, todayKey, type Focus, type FocusRef, type Task, type Today } from './today'
 import { askInChat } from './askBus'
 import { PlayCard } from './Play'
 import { fmtTime, isTamil } from './util'
@@ -43,13 +43,14 @@ export function Home() {
   const [books, setBooks] = useState<Book[]>([])
   const [err, setErr] = useState('')
   const [edit, setEdit] = useState<Project | null>(null)
+  const [focus, setFocus] = useState<Focus | null>(null)
   const last = useMemo(() => { try { return JSON.parse(localStorage.getItem('sd-last') || 'null') as { sid: string; story: string; pid: string; part: string; at: number } | null } catch { return null } }, [])
   const loadTodos = () => getDocs(todos()).then(s => setList(s.docs.map(d => ({ ...(d.data() as Omit<Todo, 'id'>), id: d.id })).sort((a, b) => Number(!!a.done) - Number(!!b.done) || b.at - a.at)), e => setErr(msg(e)))
   const loadAll = async () => {
     try {
-      const [ss, ps] = await Promise.all([listStories(), listProjects()])
-      setStories(ss); setProjects(ps)
-      const ids = [...new Set([...ps.flatMap(p => p.storyIds), ...ss.filter(s => (WRITING.includes(s.kind) && ACTIVE.includes(s.status)) || goodProgress(s)).map(s => s.id)])].filter(id => ss.some(s => s.id === id))
+      const [ss, ps, fc] = await Promise.all([listStories(), listProjects(), getFocus().catch(() => DEFAULT_FOCUS)])
+      setStories(ss); setProjects(ps); setFocus(fc)
+      const ids = [...new Set([...focusStoryIds(fc.current, ps), ...ps.flatMap(p => p.storyIds), ...ss.filter(s => (WRITING.includes(s.kind) && ACTIVE.includes(s.status)) || goodProgress(s)).map(s => s.id)])].filter(id => ss.some(s => s.id === id))
       const rows = await Promise.all(ids.map(async id => [id, ...(await Promise.all([listParts(id).catch(() => []), listIssues(id).catch(() => []), getCheck(id).catch(() => null)]))] as const))
       setPartsBy(Object.fromEntries(rows.map(r => [r[0], r[1]])))
       setIssuesBy(Object.fromEntries(rows.map(r => [r[0], r[2]])))
@@ -61,7 +62,17 @@ export function Home() {
   const tick = async (t: Todo) => { await setDoc(doc(todos(), t.id), { done: !t.done, doneAt: t.done ? null : Date.now() }, { merge: true }); loadTodos() }
   const del = async (t: Todo) => { await deleteDoc(doc(todos(), t.id)); loadTodos() }
   const hour = new Date().getHours()
-  const lastStory = stories.find(s => s.id === last?.sid)
+  const fIds = focusStoryIds(focus?.current, projects)
+  const fromFocus = useMemo(() => {
+    if (!fIds.length || (last && fIds.includes(last.sid))) return null
+    const sid = fIds.find(id => (partsBy[id] ?? []).length) ?? fIds[0], st = stories.find(x => x.id === sid)
+    const p = (partsBy[sid] ?? []).filter(x => !x.archived).sort((a, b) => Number(b.kind === 'chapter') - Number(a.kind === 'chapter') || (b.updatedAt ?? 0) - (a.updatedAt ?? 0))[0]
+    return st && p ? { sid, story: st.title, pid: p.id, part: p.title, at: p.updatedAt } : null
+  }, [fIds.join(), last, partsBy, stories])
+  const pick = fromFocus ?? last
+  const lastStory = stories.find(s => s.id === pick?.sid)
+  const isFocus = (p: Project) => !!focus?.current && (sameRef(focus.current, { kind: 'project', id: p.id }) || p.storyIds.some(id => fIds.includes(id)))
+  const changeFocus = async (f: Focus) => { setFocus(f); await saveFocus(f).catch(e => setErr(msg(e))); loadAll() }
   const inProjects = new Set(projects.flatMap(p => p.storyIds))
   const writing = stories.filter(s => WRITING.includes(s.kind) && ACTIVE.includes(s.status) && !inProjects.has(s.id)).sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0))
   const fromStories = Object.keys(issuesBy).map(id => ({ s: stories.find(x => x.id === id), open: (issuesBy[id] ?? []).filter(i => i.status === 'open').length, pending: pendingBy[id] ?? 0 })).filter(x => x.s && (x.open || x.pending))
@@ -72,14 +83,15 @@ export function Home() {
           <h1 className="ptitle2">{hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'}, Shan</h1></div>
       </header>
       {err && <p className="error">{err}</p>}
-      <TodayHour projects={projects} stories={stories} partsBy={partsBy} issuesBy={issuesBy} pendingBy={pendingBy} ready={!!projects.length && !!Object.keys(partsBy).length} />
+      {focus && <FocusBar focus={focus} stories={stories} projects={projects} onChange={changeFocus} />}
+      <TodayHour focus={focus} projects={projects} stories={stories} partsBy={partsBy} issuesBy={issuesBy} pendingBy={pendingBy} ready={!!projects.length && !!Object.keys(partsBy).length} />
 
       <h2 className="eyebrow sect">Books you're making</h2>
-      <div className="projgrid">{projects.map(p => <ProjectCard key={p.id} p={p} stories={stories} partsBy={partsBy} onEdit={() => setEdit(p)} />)}</div>
+      <div className="projgrid">{[...projects].sort((a, b) => Number(isFocus(b)) - Number(isFocus(a))).map(p => <ProjectCard key={p.id} p={p} stories={stories} partsBy={partsBy} onEdit={() => setEdit(p)} focus={isFocus(p)} parked={!!focus?.current && !isFocus(p)} />)}</div>
       {edit && <ProjectEdit p={edit} stories={stories} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); loadAll() }} />}
 
       <div className="homegrid">
-        {last && lastStory && <ChapterNow last={last} story={lastStory} />}
+        {pick && lastStory && <ChapterNow key={pick.pid} last={pick} story={lastStory} />}
         <section className="card hcard">
           <h2 className="subh2">To-do</h2>
           <form className="row tight addrow" onSubmit={e => { e.preventDefault(); add() }}><input value={text} onChange={e => setText(e.target.value)} placeholder="Add something to do" /><button className="btn primary sm" disabled={!text.trim()}>Add</button></form>
@@ -103,7 +115,7 @@ export function Home() {
             <ul className="hbooks">{books.map(b => <ReadingRow key={b.id} b={b} onSaved={nb => setBooks(l => l.map(x => x.id === nb.id ? nb : x))} />)}</ul>}
         </section>
         {writing.length > 0 && <section className="card hcard">
-          <h2 className="subh2">Other stories in progress</h2>
+          <h2 className="subh2">{focus?.current ? 'Other stories, parked for now' : 'Other stories in progress'}</h2>
           <ul className="qlist">{writing.map(s => <StoryRow key={s.id} s={s} />)}</ul>
           <a className="small" href="#/stories">All stories</a>
         </section>}
@@ -114,17 +126,19 @@ export function Home() {
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 /** One task for today, about an hour, from the project your weekly rhythm gives today. */
-function TodayHour({ projects, stories, partsBy, issuesBy, pendingBy, ready }: { projects: Project[]; stories: Story[]; partsBy: Record<string, Part[]>; issuesBy: Record<string, Issue[]>; pendingBy: Record<string, number>; ready: boolean }) {
+function TodayHour({ focus, projects, stories, partsBy, issuesBy, pendingBy, ready }: { focus: Focus | null; projects: Project[]; stories: Story[]; partsBy: Record<string, Part[]>; issuesBy: Record<string, Issue[]>; pendingBy: Record<string, number>; ready: boolean }) {
   const [t, setT] = useState<Today | null>(null)
   const [any, setAny] = useState(false)
   const [busy, setBusy] = useState(false)
   useEffect(() => { getToday().then(setT, () => setT({ date: todayKey(), skipped: [] })) }, [])
-  const proj = projectFor(projects)
+  const fc = focus?.current ?? null
+  const proj = fc ? undefined : projectFor(projects)
   const pool = useMemo(() => {
-    if (!ready) return []
+    if (!ready || !focus) return []
+    if (fc) return focusTasks(focus, stories, partsBy, issuesBy, projects)
     if (!proj && !any) return []
     return progressTasks(stories, partsBy, issuesBy, proj)
-  }, [ready, proj, projects, stories, partsBy, issuesBy, pendingBy, any])
+  }, [ready, focus, proj, projects, stories, partsBy, issuesBy, pendingBy, any])
   useEffect(() => {
     if (!t || !pool.length || t.done) return
     if (t.task && (pool.some(x => x.id === t.task!.id) || t.task.id.startsWith('claude-'))) return
@@ -140,10 +154,12 @@ function TodayHour({ projects, stories, partsBy, issuesBy, pendingBy, ready }: {
   }
   const done = async () => { if (!t) return; const v = { ...t, done: true }; setT(v); await saveToday(v).catch(() => {}) }
   const suggest = async () => {
-    if (!proj && !any) return
+    if (!proj && !any && !fc) return
     setBusy(true)
     try {
-      const p = proj ?? projects[0]
+      const fs = fc?.kind === 'story' ? stories.find(x => x.id === fc.id) : undefined
+      const p: Project = (fc?.kind === 'project' ? projects.find(x => x.id === fc.id) : undefined)
+        ?? (fs ? { ...(projects.find(x => x.storyIds.includes(fs.id)) ?? projects[0]), title: fs.title, storyIds: [fs.id], planned: [] } : proj ?? projects[0])
       const names = p.storyIds.map(id => stories.find(s => s.id === id)).filter(Boolean).map(s => `${s!.title} (${s!.status}, ${s!.words ?? 0} words)`).join('; ')
       const { value } = await askClaude(`Shan, a Tamil novelist, has one hour today for the book project "${p.title}" (${p.kind}; ${p.note ?? ''}). Its stories: ${names}. ${p.planned?.length ? `Planned but not started: ${p.planned.join('; ')}.` : ''} Suggest ONE concrete writing task he can finish in about an hour today, different from: ${t?.task?.text ?? 'none'}. Reply with only JSON {"text": string (the task, one sentence), "why": string (one sentence)}.`, { json: true })
       const v = value as { text?: string; why?: string }
@@ -158,9 +174,9 @@ function TodayHour({ projects, stories, partsBy, issuesBy, pendingBy, ready }: {
     <section className="today">
       <div className="today-top">
         <span className="eyebrow">Today's one hour</span>
-        <span className="today-meta" lang={from && isTamil(from) ? 'ta' : undefined}>{day}{proj || any ? (t?.task && !t.done && from ? ` · ${from}` : proj ? ` · ${proj.title}` : '') : ' · rest day'}</span>
+        <span className="today-meta" lang={from && isTamil(from) ? 'ta' : undefined}>{day}{fc || proj || any ? (t?.task && !t.done && from ? ` · ${from}` : proj ? ` · ${proj.title}` : '') : ' · rest day'}</span>
       </div>
-      {!proj && !any ? <>
+      {!fc && !proj && !any ? <>
         <p className="today-task">Rest today. Your rhythm keeps {day} free.</p>
         <button className="btn" onClick={() => setAny(true)}>Find writing work anyway</button>
       </> : !t || !ready ? <p className="muted">Finding today's task…</p> : t.done ? <>
@@ -185,6 +201,32 @@ function TodayHour({ projects, stories, partsBy, issuesBy, pendingBy, ready }: {
   )
 }
 
+/** The one book or story you are finishing now, what comes after it, and a way to change it. */
+function FocusBar({ focus, stories, projects, onChange }: { focus: Focus; stories: Story[]; projects: Project[]; onChange: (f: Focus) => void }) {
+  const title = (r: FocusRef) => refTitle(r, stories, projects)
+  const cur = focus.current
+  const options: FocusRef[] = [
+    ...projects.map(p => ({ kind: 'project' as const, id: p.id })),
+    ...stories.filter(s => WRITING.includes(s.kind) && !['finished', 'submitted', 'published'].includes(s.status)).map(s => ({ kind: 'story' as const, id: s.id })),
+  ].filter(r => !sameRef(r, cur))
+  const advance = () => onChange({ ...focus, current: focus.next[0] ?? null, next: focus.next.slice(1), firstIssue: undefined })
+  const pick = (r: FocusRef) => onChange({ ...focus, current: r, next: [...(cur ? [cur] : []), ...focus.next.filter(x => !sameRef(x, r))], firstIssue: undefined })
+  return (
+    <div className="focusbar">
+      <div className="focus-main">
+        <span className="eyebrow">Focus</span>
+        {cur ? <strong lang={isTamil(title(cur)) ? 'ta' : undefined}>{title(cur)}</strong> : <strong>None, following your weekly days</strong>}
+        {focus.next.length > 0 && <span className="tiny muted focus-next">Then: {focus.next.map(title).join(' → ')}</span>}
+      </div>
+      <Menu label="Change focus" title="Change focus">
+        {cur && focus.next[0] && <button onClick={advance}>Draft done, move on to {title(focus.next[0])}</button>}
+        {options.map(r => <button key={r.kind + r.id} onClick={() => pick(r)}>Focus on {title(r)}</button>)}
+        {cur && <button onClick={() => onChange({ ...focus, current: null, next: [cur, ...focus.next] })}>No focus: follow my weekly days</button>}
+      </Menu>
+    </div>
+  )
+}
+
 /** What an issue is, in its own words, and a way to see the chapter around it or ask about it in chat. */
 function IssueBrief({ task, parts }: { task: Task; parts: Part[] }) {
   const [more, setMore] = useState(false)
@@ -204,7 +246,7 @@ function IssueBrief({ task, parts }: { task: Task; parts: Part[] }) {
   )
 }
 
-function ProjectCard({ p, stories, partsBy, onEdit }: { p: Project; stories: Story[]; partsBy: Record<string, Part[]>; onEdit: () => void }) {
+function ProjectCard({ p, stories, partsBy, onEdit, focus, parked }: { p: Project; stories: Story[]; partsBy: Record<string, Part[]>; onEdit: () => void; focus?: boolean; parked?: boolean }) {
   const pr = progressOf(p, stories, partsBy)
   const pct = Math.round((pr.done / Math.max(1, pr.total)) * 100)
   const late = p.due && ymOf(pr.finishAt) > p.due
@@ -212,9 +254,9 @@ function ProjectCard({ p, stories, partsBy, onEdit }: { p: Project; stories: Sto
   const [open, setOpen] = useState(false)
   const rows = [...items.map(s => ({ key: s.id, title: s.title, href: `#/s/${enc(s.id)}`, state: s.status })), ...(p.planned ?? []).map((t, i) => ({ key: 'p' + i, title: t, href: '', state: 'planned' }))]
   return (
-    <section className="card proj">
+    <section className={`card proj${focus ? ' isfocus' : ''}${parked ? ' parked' : ''}`}>
       <div className="proj-head">
-        <span className="eyebrow">{p.kind === 'novel' ? 'Novel' : 'Story collection'}</span>
+        <span className="eyebrow">{p.kind === 'novel' ? 'Novel' : 'Story collection'}{focus ? <span className="focuspill">Focus</span> : parked ? <span className="parkpill">Parked</span> : null}</span>
         <Menu icon title={`More for ${p.title}`}>
           <a href={`#/export/${enc(p.id)}`}>Manuscript</a>
           <button onClick={onEdit}>Edit book</button>
