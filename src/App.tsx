@@ -1,7 +1,7 @@
 // Story Desk: your stories, read and edited in one place, kept in your own Firebase database.
 import { useEffect, useState } from 'react'
 import type { User } from 'firebase/auth'
-import { configured } from './config'
+import { configured, translatorUrl } from './config'
 import { signIn, signOutNow, watchUser } from './data'
 import { Library } from './Library'
 import { StoryPage } from './StoryPage'
@@ -59,14 +59,20 @@ function ClaudeBadge() {
   const [, tick] = useState(0)
   useEffect(() => { const off = onLinkChange(() => tick(n => n + 1)); const t = setInterval(() => tick(n => n + 1), 3000); return () => { off(); clearInterval(t) } }, [])
   if (claudeLinked()) return <span className="badge ok" title="Translate buttons send paragraphs to the Claude translator tab">Claude linked</span>
-  if (openedByTranslator()) return (
-    <details className="linkhelp">
-      <summary className="badge warn">Claude link lost</summary>
-      <div className="linkhelp-body">
-        <p>The Claude translator tab was closed or reloaded, so translate buttons now use copy and paste.</p>
-        <p>To link again: open the Story Desk translator in Claude and press <b>Open Story Desk linked to Claude</b>. It reconnects this tab if it can, or opens a new linked one. Save your chapter first.</p>
-      </div>
-    </details>
-  )
+  if (openedByTranslator()) return <LinkLost />
   return null
+}
+
+/** A tab opened by the translator can't open claude.ai itself (the browser blocks it), so this copies the translator's address for a new tab. */
+function LinkLost() {
+  const [state, setState] = useState<'' | 'copied' | 'show'>('')
+  const copy = () => navigator.clipboard.writeText(translatorUrl).then(() => setState('copied'), () => setState('show'))
+  return (
+    <span className="linklost">
+      <span className="badge warn">Claude link lost</span>
+      <button className="btn sm" onClick={copy}>{state === 'copied' ? 'Copied' : 'Copy translator link'}</button>
+      {state === 'show' && <input className="urlbox" readOnly value={translatorUrl} onFocus={e => e.currentTarget.select()} autoFocus aria-label="Translator address" />}
+      <span className="muted tiny linkhint">{state ? 'Paste it in a new tab (Ctrl+T), then press "Open Story Desk linked to Claude".' : 'Relink in a new tab'}</span>
+    </span>
+  )
 }
