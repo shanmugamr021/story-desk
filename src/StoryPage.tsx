@@ -39,9 +39,9 @@ export function StoryPage({ id, partId, sceneId }: { id: string; partId?: string
   return (
     <div className="story-page">
       <nav className="crumbs">
-        <button className="link listtoggle" onClick={() => { const v = !hideList; setHideList(v); try { localStorage.setItem('sd-hide-list', v ? '1' : '') } catch { /* private mode */ } }}>{hideList ? '☰ Show chapters' : '⟨ Hide chapters'}</button><a href="#/">My stories</a> <span>›</span> <a href={link(id)} lang={isTamil(story.title) ? 'ta' : undefined}>{story.title}</a>{cur && <> <span>›</span> <span>{cur.title}</span></>}{special && <> <span>›</span> <span>{special === '_plan' ? 'Story plan' : 'Issues'}</span></>}
-        <span className="grow" /><button className={`btn sm aibtn ${ai ? 'on' : ''}`} onClick={() => toggleAi(!ai)}>✦ Story Assistant</button></nav>
-      <div className={`split ${hideList ? 'nolist' : ''} ${ai ? 'withai' : ''}`}>
+        <button className="btn sidetoggle" title={hideList ? 'Show the chapter list' : 'Hide the chapter list'} aria-label={hideList ? 'Show the chapter list' : 'Hide the chapter list'} onClick={() => { const v = !hideList; setHideList(v); try { localStorage.setItem('sd-hide-list', v ? '1' : '') } catch { /* private mode */ } }}>{hideList ? '›' : '‹'}</button><a href="#/">My stories</a> <span>›</span> <a href={link(id)} lang={isTamil(story.title) ? 'ta' : undefined}>{story.title}</a>{cur && <> <span>›</span> <span>{cur.title}</span></>}{special && <> <span>›</span> <span>{special === '_plan' ? 'Story plan' : 'Issues'}</span></>}
+        <span className="grow" />{!ai && <button className="btn sm aibtn" onClick={() => toggleAi(true)}>✦ Story Assistant</button>}</nav>
+      <div className={`split ${hideList ? 'nolist' : ''}`}>
         <PartList story={story} parts={parts} cur={cur} special={special} sceneId={sceneId} onChange={load} />
         <section className="pane">
           {special === '_plan' ? <PlanView story={story} /> : special === '_issues' ? <IssuesView story={story} parts={parts} /> : cur
@@ -50,8 +50,9 @@ export function StoryPage({ id, partId, sceneId }: { id: string; partId?: string
               : <PartView key={cur.id} story={story} part={cur} onSaved={load} />
             : <Overview story={story} parts={parts} details={details} setDetails={setDetails} onSaved={load} />}
         </section>
-        {ai && <StoryAssistant story={story} parts={parts} cur={cur} onChanged={load} onClose={() => toggleAi(false)} />}
       </div>
+      {ai ? <StoryAssistant story={story} parts={parts} cur={cur} onChanged={load} onClose={() => toggleAi(false)} />
+        : <button className="ai-launch" title="Open the Story Assistant" aria-label="Open the Story Assistant" onClick={() => toggleAi(true)}>✦</button>}
     </div>
   )
 }

@@ -61,6 +61,11 @@ export function StoryAssistant({ story, parts, cur, onChanged, onClose }: { stor
   const [err, setErr] = useState('')
   const [linked, setLinked] = useState(claudeLinked)
   const end = useRef<HTMLDivElement>(null)
+  const [w, setW] = useState(() => Math.min(Math.max(Number(localStorage.getItem('sd-ai-w')) || 400, 320), Math.round(innerWidth * 0.5)))
+  const [drag, setDrag] = useState(false)
+  // Docked like AI Director Studio: the page makes room instead of being covered.
+  useEffect(() => { document.documentElement.style.setProperty('--ai-w', w + 'px'); localStorage.setItem('sd-ai-w', String(w)) }, [w])
+  useEffect(() => () => { document.documentElement.style.setProperty('--ai-w', '0px') }, [])
   useEffect(() => onLinkChange(() => setLinked(claudeLinked())), [])
   useEffect(() => { const t = setInterval(() => setLinked(claudeLinked()), 3000); return () => clearInterval(t) }, [])
   useEffect(() => { listChat(story.id).then(setMsgs, e => { setErr(msg(e)); setMsgs([]) }) }, [story.id])
@@ -205,12 +210,16 @@ export function StoryAssistant({ story, parts, cur, onChanged, onClose }: { stor
 
   return (
     <aside className="assistant" aria-label="Story Assistant">
+      <div className={`ai-resize ${drag ? 'on' : ''}`} role="separator" aria-orientation="vertical" aria-label="Resize the assistant"
+        onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); setDrag(true) }}
+        onPointerMove={e => { if (drag) setW(Math.round(Math.min(Math.max(innerWidth - e.clientX, 320), innerWidth * 0.5))) }}
+        onPointerUp={e => { setDrag(false); e.currentTarget.releasePointerCapture(e.pointerId) }} />
       <header className="ai-h">
-        <strong>Story Assistant</strong>
+        <strong>✦ Story Assistant</strong>
         <span className={`badge ${linked ? 'ok' : 'warn'}`}>{linked ? 'Claude linked' : 'Not linked'}</span>
         <span className="grow" />
         {msgs && msgs.length > 0 && <button className="link" onClick={async () => { if (confirm('Clear this story\'s chat? The story itself is not touched.')) { await clearChat(story.id); setMsgs([]) } }}>Clear chat</button>}
-        <button className="icon" title="Close the assistant" onClick={onClose}>✕</button>
+        <button className="icon" title="Minimise the assistant" aria-label="Minimise the assistant" onClick={onClose}>–</button>
       </header>
       <div className="seg ai-modes" role="group" aria-label="Mode">
         {MODES.map(m => <button key={m.id} className={mode === m.id ? 'on' : ''} title={m.hint} onClick={() => setMode(m.id)}>{m.label}</button>)}
@@ -240,7 +249,7 @@ export function StoryAssistant({ story, parts, cur, onChanged, onClose }: { stor
             })}
           </div>
         ))}
-        {busy && <p className="muted small">Claude is thinking… this can take a minute.</p>}
+        {busy && <div className="chat-thinking"><span className="chat-thinking-mark" aria-hidden><span /><span /><span /></span>Claude is thinking… this can take a minute.</div>}
         <div ref={end} />
       </div>
       {err && <p className="error small">{err}</p>}

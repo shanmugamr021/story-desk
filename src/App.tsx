@@ -50,6 +50,7 @@ function Shell({ user, children }: { user?: User; children: React.ReactNode }) {
         <a href="#/" className="brand"><span className="logo" aria-hidden>✒</span> Story Desk</a>
         {user && <a href="#/characters" className="toplink">Characters</a>}
         <ClaudeBadge />
+        <ThemeToggle />
         {user && <span className="who">{user.displayName ?? user.email}<button className="btn ghost sm" onClick={() => signOutNow()}>Sign out</button></span>}
       </header>
       <main>{children}</main>
@@ -78,4 +79,10 @@ function LinkLost() {
       <span className="muted tiny linkhint">{state ? 'Paste it in a new tab (Ctrl+T) and press "Open Story Desk linked to Claude". It opens a new linked Story Desk tab; save here, then close this one.' : 'This tab can\'t be relinked'}</span>
     </span>
   )
+}
+
+function ThemeToggle() {
+  const [t, setT] = useState(() => document.documentElement.dataset.theme || 'light')
+  const flip = () => { const n = t === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = n; try { localStorage.setItem('sd-theme', n) } catch { /* private mode */ } setT(n) }
+  return <button className="btn ghost themetoggle" title={t === 'dark' ? 'Light theme' : 'Dark theme'} aria-label={t === 'dark' ? 'Light theme' : 'Dark theme'} onClick={flip}>{t === 'dark' ? '☀' : '☾'}</button>
 }
