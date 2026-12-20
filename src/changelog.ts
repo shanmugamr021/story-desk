@@ -1,6 +1,11 @@
 // What changed in Story Desk, newest first. Add an entry with each release; the footer shows the top version.
 export interface Release { version: string; date: string; title: string; items: string[] }
 export const RELEASES: Release[] = [
+  { version: '1.18', date: '2026-12-20', title: 'Chat from Claude, on your phone too', items: [
+    'The Claude page is now Story Desk chat: pick a story, ask or discuss with Claude there, including in the Claude app on your phone.',
+    'Send to Story Desk puts Claude's answer and its changes in that story's Story Assistant as cards to Apply or Skip; nothing changes until you press Apply.',
+    'The chat page keeps the story as it last saw it, so it works even when Story Desk is not open.',
+  ] },
   { version: '1.17', date: '2026-12-20', title: 'Home', items: [
     'Story Desk opens on Home: pick up the chapter you were last in, your own to-do list, open issues and sync items across stories, the stories you are writing and the books you are reading.',
     'For the chapter in hand: its words, how long your chapters usually run, the time left at your writing pace, and next steps from Claude on how to finish it.',
