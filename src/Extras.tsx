@@ -84,7 +84,7 @@ Reply with only a JSON object: {"plan": string, "items": [{"type": "issue" | "su
         <div><strong>Sync with Claude</strong><p className="muted small">Claude reads the whole story and brings back a refreshed plan, plus issues and suggestions for you to accept or dismiss. Nothing changes until you accept.</p>
           <p className="tiny muted">{check ? `Last synced ${fmtTime(check.at)} · ${pending.length} pending` : 'Not synced yet'}{check?.note ? ` · ${check.note}` : ''}</p></div>
         <div className="row tight">
-          <label className="muted tiny"><input type="checkbox" checked={careful} onChange={e => setCareful(e.target.checked)} /> Careful (best model)</label>
+          <label className="check muted tiny"><input type="checkbox" checked={careful} onChange={e => setCareful(e.target.checked)} /> Careful (best model)</label>
           <button className="btn primary" disabled={!!busy || !claudeLinked()} title={claudeLinked() ? '' : 'Link Claude first: open Story Desk from the Claude translator page'} onClick={sync}>{busy ? 'Syncing…' : 'Sync story'}</button>
         </div>
       </div>
