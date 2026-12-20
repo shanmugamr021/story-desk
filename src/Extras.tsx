@@ -388,9 +388,9 @@ export function CharactersPage({ storyId, embedded }: { storyId?: string; embedd
         <button className="btn primary sm" onClick={() => setEdit({ ...BLANK, storyIds: only ? [only] : [] })}>+ Add a character</button>
       </div>
       {clash.length > 0 && (
-        <div className="note clashes"><strong>Too alike:</strong>
+        <details className="note clashes"><summary><strong>{clash.length} pairs too alike</strong> <span className="muted small">(names or looks repeated across stories; open to see them)</span></summary>
           <ul>{clash.map((c, i) => <li key={i}>{c.a.name} and {c.b.name}: {c.why.toLowerCase()}.</li>)}</ul>
-        </div>
+        </details>
       )}
       {err && <p className="error">{err}</p>}
       {edit && (
