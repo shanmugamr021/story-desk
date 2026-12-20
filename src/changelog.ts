@@ -1,6 +1,12 @@
 // What changed in Story Desk, newest first. Add an entry with each release; the footer shows the top version.
 export interface Release { version: string; date: string; title: string; items: string[] }
 export const RELEASES: Release[] = [
+  { version: '1.19', date: '2026-12-20', title: "Today's one hour, and the books you're making", items: [
+    "Home opens with one writing task for today that fits in about an hour, on your weekly rhythm (novel Monday to Wednesday, short stories Thursday and Friday, Saturday rest). Skip it, find another, or ask Claude for one.",
+    'Books you are making: வரம்பு (Boundaries) and Rain meetings as short story collections, and Nilavin Maraivil as the novel, each with its stories, progress and the month it would be done at one hour a day.',
+    'Edit a book to move stories in or out, set its target, days and aim date, and list planned stories.',
+    'Writing notes no longer show as stories in progress.',
+  ] },
   { version: '1.18', date: '2026-12-20', title: 'Chat from Claude, on your phone too', items: [
     'The Claude page is now Story Desk chat: pick a story, ask or discuss with Claude there, including in the Claude app on your phone.',
     "Send to Story Desk puts Claude's answer and its changes in that story's Story Assistant as cards to Apply or Skip; nothing changes until you press Apply.",
