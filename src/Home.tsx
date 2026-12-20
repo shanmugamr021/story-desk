@@ -11,6 +11,7 @@ import { getCheck, listBooks, listIssues, saveBook, type Book, type Issue } from
 import { listProjects, progressOf, saveProject, ymOf, type Project } from './projects'
 import { getToday, goodProgress, progressTasks, projectFor, saveToday, todayKey, type Task, type Today } from './today'
 import { askInChat } from './askBus'
+import { PlayCard } from './Play'
 import { fmtTime, isTamil } from './util'
 
 interface Todo { id: string; text: string; done?: boolean; at: number; doneAt?: number }
@@ -95,6 +96,7 @@ export function Home() {
             </li>)}</ul>
           </>}
         </section>
+        <PlayCard />
         <section className="card hcard">
           <h2 className="subh2">Reading now</h2>
           {!books.length ? <p className="muted small">No book marked reading. <a href="#/books">Books</a></p> :

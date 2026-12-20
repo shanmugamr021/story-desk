@@ -1,6 +1,11 @@
 // What changed in Story Desk, newest first. Add an entry with each release; the footer shows the top version.
 export interface Release { version: string; date: string; title: string; items: string[] }
 export const RELEASES: Release[] = [
+  { version: '1.20', date: '2026-12-20', title: 'Story Play', items: [
+    'Story Play: scene-writing practice as a game. Claude invents a woman with her own life and a place; you play your hero and try to win her over.',
+    'An affinity meter moves with every move, with her reason in a line and a short note on your dialogue, tension and subtext.',
+    'Each scene saves as you play, and turns into a new story or a chapter of an existing one.',
+  ] },
   { version: '1.19', date: '2026-12-20', title: "Today's one hour, and the books you're making", items: [
     "Home opens with one writing task for today that fits in about an hour, on your weekly rhythm (novel Monday to Wednesday, short stories Thursday and Friday, Saturday rest). Skip it, find another, or ask Claude for one.",
     'Books you are making: வரம்பு (Boundaries) and Rain meetings as short story collections, and Nilavin Maraivil as the novel, each with its stories, progress and the month it would be done at one hour a day.',
