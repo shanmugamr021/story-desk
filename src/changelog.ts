@@ -6,6 +6,7 @@ export const RELEASES: Release[] = [
     'Books you are making: வரம்பு (Boundaries) and Rain meetings as short story collections, and Nilavin Maraivil as the novel, each with its stories, progress and the month it would be done at one hour a day.',
     'Edit a book to move stories in or out, set its target, days and aim date, and list planned stories.',
     'Writing notes no longer show as stories in progress.',
+    "Today's task comes only from stories with good progress: the next part of a short chapter, or one open issue. An issue shows what is wrong, with the chapter around it and Ask in chat.",
   ] },
   { version: '1.18', date: '2026-12-20', title: 'Chat from Claude, on your phone too', items: [
     'The Claude page is now Story Desk chat: pick a story, ask or discuss with Claude there, including in the Claude app on your phone.',

@@ -6,7 +6,7 @@ import type { Project } from './projects'
 import { storyDone } from './projects'
 import type { Issue } from './studio'
 
-export interface Task { id: string; text: string; why: string; href: string; projectId?: string }
+export interface Task { id: string; text: string; why: string; href: string; projectId?: string; storyId?: string; issue?: { title: string; detail?: string; kind?: string; chapterId?: string } }
 export interface Today { date: string; taskId?: string; task?: Task; done?: boolean; skipped: string[]; rest?: boolean }
 const D = () => { const d = getDb(); if (!d) throw new Error('Not connected'); return d }
 const ref = () => doc(D(), 'home', 'today')
@@ -53,3 +53,28 @@ export function tasksFor(p: Project, stories: Story[], partsBy: Record<string, P
 
 /** The project for a weekday on your rhythm, or none on a rest day. */
 export const projectFor = (projects: Project[], day = new Date().getDay()) => projects.find(p => p.days.includes(day))
+
+/** Stories far enough along to work on in an hour: a novel or short story with real text that isn't finished. */
+export const goodProgress = (s: Story) => ['novel', 'short'].includes(s.kind) && !storyDone(s) && (s.words ?? 0) >= 1500 && s.status !== 'parked'
+
+/** Tasks only from stories with good progress: write the next part of the thinnest chapter, or fix one open issue. */
+export function progressTasks(stories: Story[], partsBy: Record<string, Part[]>, issuesBy: Record<string, Issue[]>, first?: Project): Task[] {
+  const pool = stories.filter(goodProgress).sort((a, b) => Number(first?.storyIds.includes(b.id)) - Number(first?.storyIds.includes(a.id)) || (b.updatedAt ?? 0) - (a.updatedAt ?? 0))
+  const out: Task[] = []
+  for (const s of pool) {
+    const ch = (partsBy[s.id] ?? []).filter(x => x.kind === 'chapter' && !x.archived)
+    const written = ch.filter(c => c.words >= 300)
+    const avg = written.length ? written.reduce((a, c) => a + c.words, 0) / written.length : 0
+    const thin = ch.filter(c => avg && c.words < avg * 0.7).sort((a, b) => a.order - b.order)[0]
+    if (thin) out.push({ id: `write-${s.id}-${thin.id}-${Math.floor(thin.words / 400)}`, storyId: s.id, text: `Write about 500 words of ${thin.title} in ${s.title}`,
+      why: `It has ${thin.words.toLocaleString()} words while your chapters here run about ${Math.round(avg).toLocaleString()}.`, href: `#/s/${enc(s.id)}/${enc(thin.id)}` })
+    for (const i of (issuesBy[s.id] ?? []).filter(i => i.status === 'open').slice(0, 6)) {
+      const c = ch.find(x => x.id === i.chapterId)
+      out.push({ id: `issue-${s.id}-${i.id}`, storyId: s.id, text: `Fix in ${s.title}${c ? `, ${c.title}` : ''}: ${i.title}`, why: 'An open issue in a story you have written a lot of.', href: c ? `#/s/${enc(s.id)}/${enc(c.id)}` : `#/s/${enc(s.id)}/_issues`, issue: { title: i.title, detail: i.detail, kind: i.kind, chapterId: i.chapterId } })
+    }
+  }
+  // Mix writing and fixing so the first few suggestions are not all one kind.
+  const w = out.filter(t => !t.issue), f = out.filter(t => t.issue), mixed: Task[] = []
+  while (w.length || f.length) { if (w.length) mixed.push(w.shift()!); if (f.length) mixed.push(f.shift()!) }
+  return mixed
+}

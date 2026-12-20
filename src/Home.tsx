@@ -9,7 +9,8 @@ import { scenesOf } from './Chapter'
 import { scenesText } from './scenes'
 import { getCheck, listBooks, listIssues, saveBook, type Book, type Issue } from './studio'
 import { listProjects, progressOf, saveProject, ymOf, type Project } from './projects'
-import { getToday, projectFor, saveToday, tasksFor, todayKey, type Task, type Today } from './today'
+import { getToday, goodProgress, progressTasks, projectFor, saveToday, todayKey, type Task, type Today } from './today'
+import { askInChat } from './askBus'
 import { fmtTime, isTamil } from './util'
 
 interface Todo { id: string; text: string; done?: boolean; at: number; doneAt?: number }
@@ -46,7 +47,7 @@ export function Home() {
     try {
       const [ss, ps] = await Promise.all([listStories(), listProjects()])
       setStories(ss); setProjects(ps)
-      const ids = [...new Set([...ps.flatMap(p => p.storyIds), ...ss.filter(s => WRITING.includes(s.kind) && ACTIVE.includes(s.status)).map(s => s.id)])].filter(id => ss.some(s => s.id === id))
+      const ids = [...new Set([...ps.flatMap(p => p.storyIds), ...ss.filter(s => (WRITING.includes(s.kind) && ACTIVE.includes(s.status)) || goodProgress(s)).map(s => s.id)])].filter(id => ss.some(s => s.id === id))
       const rows = await Promise.all(ids.map(async id => [id, ...(await Promise.all([listParts(id).catch(() => []), listIssues(id).catch(() => []), getCheck(id).catch(() => null)]))] as const))
       setPartsBy(Object.fromEntries(rows.map(r => [r[0], r[1]])))
       setIssuesBy(Object.fromEntries(rows.map(r => [r[0], r[2]])))
@@ -119,11 +120,12 @@ function TodayHour({ projects, stories, partsBy, issuesBy, pendingBy, ready }: {
   const proj = projectFor(projects)
   const pool = useMemo(() => {
     if (!ready) return []
-    const order = proj ? [proj, ...projects.filter(p => p !== proj)] : any ? projects : []
-    return order.flatMap(p => tasksFor(p, stories, partsBy, issuesBy, pendingBy))
+    if (!proj && !any) return []
+    return progressTasks(stories, partsBy, issuesBy, proj)
   }, [ready, proj, projects, stories, partsBy, issuesBy, pendingBy, any])
   useEffect(() => {
-    if (!t || !pool.length || t.task || t.done) return
+    if (!t || !pool.length || t.done) return
+    if (t.task && (pool.some(x => x.id === t.task!.id) || t.task.id.startsWith('claude-'))) return
     const next = pool.find(x => !t.skipped.includes(x.id)); if (!next) return
     const v = { ...t, taskId: next.id, task: next }; setT(v); saveToday(v).catch(() => {})
   }, [t, pool])
@@ -158,6 +160,7 @@ function TodayHour({ projects, stories, partsBy, issuesBy, pendingBy, ready }: {
         <button className="btn ghost sm" onClick={() => move(false)}>Give me one more</button>
       </> : !t.task ? <p className="muted">Nothing left to suggest from your books. Add planned stories to a book, or ask Claude.</p> : <>
         <p className="today-task">{t.task.text}</p>
+        {t.task.issue && <IssueBrief task={t.task} parts={partsBy[t.task.storyId ?? ''] ?? []} />}
         <p className="small muted">{t.task.why} This can be done in about an hour.{projOfTask && projOfTask.id !== proj?.id ? ` From ${projOfTask.title}.` : ''}</p>
         <div className="row tight">
           <a className="btn primary" href={t.task.href}>Start</a>
@@ -168,6 +171,25 @@ function TodayHour({ projects, stories, partsBy, issuesBy, pendingBy, ready }: {
         </div>
       </>}
     </section>
+  )
+}
+
+/** What an issue is, in its own words, and a way to see the chapter around it or ask about it in chat. */
+function IssueBrief({ task, parts }: { task: Task; parts: Part[] }) {
+  const [more, setMore] = useState(false)
+  const i = task.issue!, ch = parts.find(p => p.id === i.chapterId)
+  const excerpt = ch ? scenesText(scenesOf(ch), 'en').replace(/^## .*$/gm, '').replace(/\n{3,}/g, '\n\n').trim() : ''
+  const ask = () => {
+    try { localStorage.setItem('sd-ai-open', '1') } catch { /* private mode */ }
+    askInChat(`Help me fix this issue in ${ch ? `"${ch.title}"` : 'the story'}: ${i.title}. ${i.detail ?? ''}\n\nExplain what is wrong with examples from the text, then give two or three ways to fix it.`)
+    location.hash = task.href
+  }
+  return (
+    <div className="issuebrief">
+      <p className="small"><span className="tag">{i.kind || 'issue'}</span> {i.detail || 'No note was saved with this issue.'}</p>
+      <div className="row tight"><button className="link small" onClick={() => setMore(!more)} aria-expanded={more}>{more ? 'Hide the context' : 'Show more context'}</button><button className="link small" onClick={ask}>Ask in chat</button></div>
+      {more && <div className="issuectx small">{ch ? <><strong>{ch.title}</strong> · {ch.words.toLocaleString()} words<div className="catchup-body">{excerpt.slice(0, 2500)}{excerpt.length > 2500 ? ' …' : ''}</div></> : <p className="muted">This issue isn't tied to one chapter. Ask in chat to get Claude's reading of it across the story.</p>}</div>}
+    </div>
   )
 }
 
