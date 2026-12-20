@@ -1,6 +1,11 @@
 // What changed in Story Desk, newest first. Add an entry with each release; the footer shows the top version.
 export interface Release { version: string; date: string; title: string; items: string[] }
 export const RELEASES: Release[] = [
+  { version: '1.23', date: '2026-12-20', title: 'Story Play as a chat', items: [
+    'Surprise me starts a scene in one press: Claude invents her, the place and her first words. Your hero is Mugilan unless you change the name.',
+    'The scene is a chat: you write as him, she answers every time, and it goes on as long as you like.',
+    'The affinity change sits quietly under each of your lines; tap it for the craft note.',
+  ] },
   { version: '1.22', date: '2026-12-20', title: 'A better Listen player', items: [
     'Listen now opens from a small 🔊 Listen link and plays in a slim bar at the foot of the screen; close it any time and it remembers.',
     'It picks the most natural voice it can find (Edge has free natural Tamil and English voices), with a voice list and a Preview.',

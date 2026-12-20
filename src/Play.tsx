@@ -27,26 +27,26 @@ export function PlayPage() {
   const [linked, setLinked] = useState(claudeLinked())
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState('')
-  const [hero, setHero] = useState(() => localStorage.getItem('sd-play-hero') || '')
+  const [hero, setHero] = useState(() => localStorage.getItem('sd-play-hero') || 'Mugilan')
   const [hint, setHint] = useState('')
   useEffect(() => onLinkChange(() => setLinked(claudeLinked())), [])
   const load = () => getDocs(query(plays(), orderBy('at', 'desc'), limit(30))).then(s => setList(s.docs.map(d => ({ ...(d.data() as Omit<Play, 'id'>), id: d.id }))), e => { setErr(msg(e)); setList([]) })
   useEffect(() => { load() }, [])
-  const start = async () => {
-    if (!hero.trim()) { setErr('Give your hero a name first.'); return }
-    localStorage.setItem('sd-play-hero', hero.trim()); setErr(''); setBusy('Claude is inventing her and the setting…')
+  const start = async (surprise = false) => {
+    const H = hero.trim() || 'Mugilan'; const wish = surprise ? '' : hint.trim()
+    localStorage.setItem('sd-play-hero', H); setErr(''); setBusy('Claude is inventing her and the setting…')
     try {
       const names = (await listCharacters()).map(c => c.name).join(', ')
       const { value } = await askClaude(`${RULES}
 
-Invent a NEW heroine and an opening for a scene with Shan's hero, ${hero.trim()}. ${hint.trim() ? `Shan's wish for this one: ${hint.trim()}.` : 'Pick something fresh: any city, town or village in Tamil Nadu or elsewhere in India, any walk of life.'}
+Invent a NEW heroine and an opening for a scene with Shan's hero, ${H}. ${wish ? `Shan's wish for this one: ${wish}.` : `Surprise him: pick something fresh and unexpected (seed ${Math.random().toString(36).slice(2, 7)}): any city, town or village in Tamil Nadu or elsewhere in India, any walk of life, any season.`}
 Her name, look and nature must be clearly different from all of these existing characters: ${names || '(none)'}.
 She is an adult (between 22 and 34). Give her a real life: work, family situation, something she wants and something that makes her guarded.
-The opening is 120 to 200 words of prose that sets the place and the moment they meet, ending with something she says or does that invites his first move.
+The opening is 120 to 200 words of prose that sets the place and the moment they meet, and ends with her own first words to him, in her voice, that invite his reply.
 Reply with only JSON: {"heroine": {"name": string, "age": number, "look": string, "background": string, "nature": string, "wants": string, "guard": string}, "place": string, "situation": string (one line), "title": string (a short scene title), "opening": string}`, { json: true })
       const v = value as Partial<Play> & { heroine?: Heroine }
       if (!v?.heroine?.name || !v.opening) throw new Error('Claude did not set up the scene. Try again.')
-      const p: Play = { id: rid(), at: Date.now(), title: v.title || `${hero.trim()} and ${v.heroine.name}`, heroine: { ...v.heroine, age: Math.max(22, Number(v.heroine.age) || 25) }, place: v.place || '', situation: v.situation || '', hero: hero.trim(), opening: v.opening, turns: [], affinity: 20 }
+      const p: Play = { id: rid(), at: Date.now(), title: v.title || `${H} and ${v.heroine.name}`, heroine: { ...v.heroine, age: Math.max(22, Number(v.heroine.age) || 25) }, place: v.place || '', situation: v.situation || '', hero: H, opening: v.opening, turns: [], affinity: 20 }
       await save(p); setCur(p); load()
     } catch (e) { setErr(msg(e)) } finally { setBusy('') }
   }
@@ -59,10 +59,11 @@ Reply with only JSON: {"heroine": {"name": string, "age": number, "look": string
       {!linked && <p className="note slim">Claude plays her through your Claude tab. Open Story Desk from the Claude page first.</p>}
       <div className="card playnew">
         <div className="two">
-          <label>Your hero's name<input value={hero} onChange={e => setHero(e.target.value)} placeholder="For example Arun" /></label>
+          <label>Your hero's name<input value={hero} onChange={e => setHero(e.target.value)} placeholder="Mugilan" /></label>
           <label>Any wish for her or the place? (optional)<input value={hint} onChange={e => setHint(e.target.value)} placeholder="A temple town at festival time, a librarian…" /></label>
         </div>
-        <div className="row tight"><button className="btn primary" disabled={!!busy || !linked} onClick={start}>{busy ? 'Setting the scene…' : 'Start a new scene'}</button>{busy && <span className="muted small">{busy}</span>}</div>
+        <div className="row tight"><button className="btn primary" disabled={!!busy || !linked} onClick={() => start(true)}>{busy ? 'Setting the scene…' : '✦ Surprise me'}</button>
+          <button className="btn" disabled={!!busy || !linked || !hint.trim()} onClick={() => start(false)} title={hint.trim() ? '' : 'Write a wish first'}>Start with my wish</button>{busy && <span className="muted small">{busy}</span>}</div>
         {err && <p className="error">{err}</p>}
       </div>
       <h2 className="sectionh">Your scenes</h2>
@@ -117,7 +118,7 @@ Reply with only JSON: {"reply": string, "delta": number, "why": string, "craft":
       if (!v?.reply) throw new Error('Claude did not answer for her. Send it again.')
       const delta = Math.max(-12, Math.min(12, Math.round(Number(v.delta) || 0)))
       const mine = { ...turns[turns.length - 1], delta, why: v.why, craft: v.craft }
-      onChange({ ...p, turns: [...turns.slice(0, -1), mine, { who: 'her', text: v.reply }], affinity: Math.max(0, Math.min(100, p.affinity + delta)), ended: !!v.end })
+      onChange({ ...p, turns: [...turns.slice(0, -1), mine, { who: 'her', text: v.reply }], affinity: Math.max(0, Math.min(100, p.affinity + delta)), ended: !!v.end && !p.ended })
     } catch (e) { setErr(msg(e)); onChange({ ...p, turns: turns.slice(0, -1) }); setText(t) } finally { setBusy(false) }
   }
   const prose = () => [p.opening, ...p.turns.map(x => x.who === 'me' ? x.text : x.text)].join('\n\n')
@@ -141,26 +142,26 @@ Reply with only JSON: {"reply": string, "delta": number, "why": string, "craft":
       <details className="herocard"><summary><strong>{h.name}</strong>, {h.age} <span className="muted small">· who she is</span></summary>
         <p className="small"><b>Look:</b> {h.look}</p><p className="small"><b>Life:</b> {h.background}</p><p className="small"><b>Nature:</b> {h.nature}</p><p className="small"><b>Wants:</b> {h.wants}</p><p className="small"><b>Guarded about:</b> {h.guard}</p></details>
       <div className="scene">
-        <p className="narr">{p.opening}</p>
+        <div className="bub her"><span className="who">{h.name}</span><p>{p.opening}</p></div>
         {p.turns.map((t, i) => t.who === 'me'
-          ? <div key={i} className="mine"><p lang={isTamil(t.text) ? 'ta' : undefined}><span className="who">{p.hero}</span> {t.text}</p>
-              {t.delta != null && <div className="coach"><span className={t.delta >= 0 ? 'up' : 'down'}>{t.delta >= 0 ? '+' : ''}{t.delta} ♥</span> {t.why}{t.craft && <div className="craft">✎ {t.craft}</div>}</div>}</div>
-          : <p key={i} className="narr">{t.text}</p>)}
+          ? <div key={i} className="bubwrap"><div className="bub me"><span className="who">{p.hero}</span><p lang={isTamil(t.text) ? 'ta' : undefined}>{t.text}</p></div>
+              {t.delta != null && <details className="coach"><summary><span className={t.delta >= 0 ? 'up' : 'down'}>{t.delta >= 0 ? '+' : ''}{t.delta} ♥</span> <span className="muted">{t.why}</span></summary>{t.craft && <div className="craft">✎ {t.craft}</div>}</details>}</div>
+          : <div key={i} className="bub her"><span className="who">{h.name}</span><p>{t.text}</p></div>)}
         {busy && <div className="chat-thinking"><span className="chat-thinking-mark" aria-hidden><span /><span /><span /></span>{h.name} is thinking…</div>}
         <div ref={end} />
       </div>
       {err && <p className="error">{err}</p>}
-      {p.ended ? <p className="note slim">The scene has come to a close. Save it as a story, or start a new scene.</p> : (
+      {p.ended && <p className="note slim">This feels like a natural close. Save it as a story, or keep going.</p>}
+      {(
         <div className="playinput">
           <textarea rows={3} value={text} disabled={!linked} onChange={e => setText(e.target.value)} placeholder={`What ${p.hero} does and says…`}
             onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); turn() } }} />
-          <div className="row tight"><button className="btn primary" disabled={busy || !text.trim() || !linked} onClick={turn}>Play this move</button>{!linked && <span className="muted small">Link Claude first.</span>}</div>
+          <div className="row tight"><button className="btn primary" disabled={busy || !text.trim() || !linked} onClick={turn}>Send</button><span className="tiny muted">Enter sends · Shift+Enter for a new line</span>{!linked && <span className="muted small">Link Claude first.</span>}</div>
         </div>
       )}
       <div className="row tight">
         <button className="btn sm" onClick={() => toStory()}>Turn into a new story</button>
         <button className="btn ghost sm" onClick={async () => setSendTo((await listStories()).filter(s => s.kind !== 'note'))}>Add to an existing story</button>
-        {p.ended && <button className="btn ghost sm" onClick={() => onChange({ ...p, ended: false })}>Keep playing</button>}
         {done && <span className="ok small">{done}</span>}
       </div>
       {sendTo && <div className="card"><p className="small">Add this scene as a new chapter in:</p><div className="storypick">{sendTo.map(s => <button key={s.id} className="link" onClick={() => toStory(s)}>{s.title}</button>)}</div><button className="btn ghost sm" onClick={() => setSendTo(null)}>Cancel</button></div>}
