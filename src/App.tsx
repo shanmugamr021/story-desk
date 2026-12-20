@@ -154,8 +154,9 @@ function TopNav({ on }: { on: string }) {
     while (k < ws.length && used + ws[k] + more <= avail) { used += ws[k]; k++ }
     setFit(Math.max(1, k))
   }
+  const again = useRef(measure); again.current = measure
   useLayoutEffect(measure)
-  useEffect(() => { const w = wrap.current; if (!w) return; const ro = new ResizeObserver(() => { setFit(items.length) }); ro.observe(w); return () => ro.disconnect() }, [])
+  useEffect(() => { const w = wrap.current; if (!w) return; const ro = new ResizeObserver(() => again.current()); ro.observe(w); return () => ro.disconnect() }, [])
   const link = (i: typeof items[number], menu = false) => i.ext
     ? <a key={i.href} data-k={menu ? undefined : i.href} href={i.href} className={menu ? '' : 'toplink'} target="_blank" rel="noopener">{i.label}</a>
     : <a key={i.href} data-k={menu ? undefined : i.href} href={i.href} className={menu ? (on === i.href ? 'on' : '') : `toplink${on === i.href ? ' active' : ''}`} aria-current={on === i.href ? 'page' : undefined}>{i.label}{i.count ? <span className="count">{i.count}</span> : null}</a>
