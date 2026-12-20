@@ -534,3 +534,4 @@ img.cover { display: block; object-fit: cover; background: var(--panel2) }
   .booktools .seg { order: 3 }
   .artpanel { position: fixed; inset: 0; z-index: 45; height: auto; border-radius: 0; overflow: auto }
 }
+@media (max-width: 820px) { .writer2 .ptitle, .reader h1 { font-size: 26px } }

@@ -585,7 +585,7 @@ export function BooksPage() {
         <div className="card charform modal" role="dialog" aria-modal="true" aria-label={edit.id ? 'Edit book' : 'Add a book'}>
           <div className="row between tight"><strong>{edit.id ? 'Edit book' : 'Add a book'}</strong><button className="icon" title="Close" onClick={() => setEdit(null)}>✕</button></div>
           <div className="two">
-            <label>Title<input value={edit.title} onChange={e => setEdit({ ...edit, title: e.target.value })} autoFocus /></label>
+            <label>Title<input value={edit.title} onChange={e => setEdit({ ...edit, title: e.target.value })} autoFocus={!edit.id} /></label>
             <label>Author<input value={edit.author} onChange={e => setEdit({ ...edit, author: e.target.value })} /></label>
           </div>
           <div className="two">
