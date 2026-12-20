@@ -443,3 +443,8 @@ label.check { display: inline-flex; align-items: center; gap: 7px; margin: 0; cu
 label.check > input { margin: 0; }
 .ai-input .row { flex-wrap: nowrap; justify-content: space-between; }
 .ai-input .row label.check { min-width: 0; }
+.artstyle { width: auto; padding: 5px 8px; font-size: 13px; }
+.inboxcard { margin-top: 14px; animation: rise .25s ease both; }
+.inboxcard select { width: auto; max-width: 100%; }
+.inboxtext { max-height: 360px; overflow: auto; white-space: pre-wrap; }
+.toplink .count { display: inline-block; margin-left: 6px; min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: #fff; font-size: 11px; line-height: 18px; text-align: center; }

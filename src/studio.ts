@@ -148,6 +148,12 @@ export async function saveArt(sid: string, key: string, prompt: string) { await 
 /** The house style for illustration prompts: classic Tamil serial art. */
 export const ART_STYLE = 'Black-and-white ink illustration in the style of classic Tamil magazine serial art (1950s to 1970s): confident brush and pen line work, fine cross-hatching and halftone dot shading, expressive faces with large eyes, detailed traditional South Indian dress and jewellery, period architecture in the background, printed-page look, no colour, no text in the image.'
 
+export const ART_STYLES = {
+  line: { name: '2D Tamil book line drawing', text: ART_STYLE },
+  photo: { name: 'Photo-real', text: 'Photorealistic cinematic still, natural light, shallow depth of field, true-to-life South Indian faces, skin, dress and jewellery, period-accurate setting, 35mm film look, no text in the image.' },
+} as const
+export type ArtStyle = keyof typeof ART_STYLES
+
 // Books you read: moved here from Life Quest's Trackers.
 export const BOOK_STATUSES = ['to read', 'reading', 'finished', 'dropped']
 export interface Book { id: string; title: string; author: string; status: string; start?: string; finished?: string; rating?: number; pages?: number; progress?: number; tags?: string; notes?: string; at: number }

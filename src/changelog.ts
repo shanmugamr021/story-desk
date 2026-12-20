@@ -1,6 +1,13 @@
 // What changed in Story Desk, newest first. Add an entry with each release; the footer shows the top version.
 export interface Release { version: string; date: string; title: string; items: string[] }
 export const RELEASES: Release[] = [
+  { version: '1.10', date: '2026-12-20', title: 'Inbox for roleplay chapters', items: [
+    'An Inbox page: chapters your Story writing chat saves to the "00 Story Desk inbox" folder in Drive come in here to accept into the right story or skip.',
+    'Accepting adds new scenes, replaces the chapter or makes a new chapter, keeps the old text under Versions and logs it in History.',
+    'Pictures: choose 2D Tamil book line drawing or Photo-real before Claude writes the prompt.',
+    'Characters open inside the story, beside the chapter list and the assistant.',
+    'The Careful checkbox sits on one line with its label.',
+  ] },
   { version: '1.9', date: '2026-12-20', title: 'Versions for every change', items: [
     'Each story has a History page: every save, Story Assistant change, sync, accepted or dismissed suggestion, issue change and plan change, with date and time.',
     'Chapter versions now say what replaced them, such as "Before: rewritten by Story Assistant".',

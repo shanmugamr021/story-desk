@@ -8,6 +8,8 @@ import { StoryPage } from './StoryPage'
 import { BooksPage, CharactersPage } from './Extras'
 import { claudeLinked, onLinkChange, openedByTranslator } from './claudeLink'
 import { RELEASES, VERSION } from './changelog'
+import { InboxPage } from './Inbox'
+import { listInbox } from './inbox'
 
 /** #/ is the library, #/s/<story> a story, #/s/<story>/<part> a part of it, #/s/<story>/<part>/<scene> a scene in a chapter. */
 function useRoute() {
@@ -16,7 +18,7 @@ function useRoute() {
   const m = h.match(/^#\/s\/([^/]+)(?:\/([^/]+))?(?:\/([^/]+))?/)
   const d = (x?: string) => x ? decodeURIComponent(x) : undefined
   const c = h.match(/^#\/characters(?:\/([^/]+))?/)
-  return m ? { story: d(m[1]), part: d(m[2]), scene: d(m[3]), chars: false, books: false, news: false } : { story: d(c?.[1]), part: undefined, scene: undefined, chars: !!c, books: h.startsWith('#/books'), news: h.startsWith('#/whats-new') }
+  return m ? { story: d(m[1]), part: d(m[2]), scene: d(m[3]), chars: false, books: false, news: false, inbox: false } : { story: d(c?.[1]), part: undefined, scene: undefined, chars: !!c, books: h.startsWith('#/books'), news: h.startsWith('#/whats-new'), inbox: h.startsWith('#/inbox') }
 }
 export const go = (story?: string, part?: string) => { location.hash = story ? `#/s/${encodeURIComponent(story)}${part ? '/' + encodeURIComponent(part) : ''}` : '#/' }
 
@@ -39,7 +41,7 @@ export function App() {
   )
   return (
     <Shell user={user}>
-      {r.news ? <WhatsNew /> : r.books ? <BooksPage /> : r.chars ? <CharactersPage key={r.story ?? ''} storyId={r.story} /> : r.story ? <StoryPage id={r.story} partId={r.part} sceneId={r.scene} /> : <Library />}
+      {r.inbox ? <InboxPage /> : r.news ? <WhatsNew /> : r.books ? <BooksPage /> : r.chars ? <CharactersPage key={r.story ?? ''} storyId={r.story} /> : r.story ? <StoryPage id={r.story} partId={r.part} sceneId={r.scene} /> : <Library />}
     </Shell>
   )
 }
@@ -52,6 +54,7 @@ function Shell({ user, children }: { user?: User; children: React.ReactNode }) {
         {user && <a href="#/" className="toplink">My stories</a>}
         {user && <a href="#/characters" className="toplink">Characters</a>}
         {user && <a href="#/books" className="toplink">Books</a>}
+        {user && <InboxLink />}
         {user && !openedByTranslator() && <a href={translatorUrl} className="toplink" target="_blank" rel="noopener">Claude translator ↗</a>}
         <ClaudeBadge />
         <ThemeToggle />
@@ -84,6 +87,12 @@ function LinkLost() {
       <span className="muted tiny linkhint">{state ? 'Paste it in a new tab (Ctrl+T) and press "Open Story Desk linked to Claude". It opens a new linked Story Desk tab; save here, then close this one.' : 'This tab can\'t be relinked'}</span>
     </span>
   )
+}
+
+function InboxLink() {
+  const [n, setN] = useState(0)
+  useEffect(() => { const f = () => listInbox().then(l => setN(l.filter(i => i.state === 'pending').length), () => {}); f(); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])
+  return <a href="#/inbox" className="toplink">Inbox{n > 0 && <span className="count">{n}</span>}</a>
 }
 
 function WhatsNew() {

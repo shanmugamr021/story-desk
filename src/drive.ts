@@ -56,3 +56,36 @@ export async function pickFromDrive(): Promise<string | null> {
   if (!r.ok) throw new Error(`Drive would not give the file (${r.status}).`)
   return r.text()
 }
+
+/** The private "00 Story Desk inbox" folder in My Stories, where other Claude chats drop chapters for Story Desk. */
+export const INBOX_FOLDER = '1h7jkO8qhKy6OkglnpwopNbfB_pvxZJnV'
+
+/** Opens Google's picker on the inbox folder; you select the files (Ctrl+A for all) and the app reads only those. */
+export async function pickInboxFiles(): Promise<{ id: string; name: string; text: string }[] | null> {
+  const [token] = await Promise.all([driveToken(), loadPicker()])
+  const g = window.google.picker
+  const docs: { id: string; name: string }[] | null = await new Promise(res => {
+    const view = new g.DocsView(g.ViewId.DOCS).setParent(INBOX_FOLDER).setMode(g.DocsViewMode.LIST).setIncludeFolders(false)
+    new g.PickerBuilder()
+      .addView(view)
+      .enableFeature(g.Feature.MULTISELECT_ENABLED)
+      .setOAuthToken(token)
+      .setDeveloperKey(firebaseConfig.apiKey)
+      .setAppId(APP_NUMBER)
+      .setTitle('Story Desk inbox: select the chapters to bring in (Ctrl+A selects all)')
+      .setCallback((d: any) => {
+        if (d.action === g.Action.PICKED) res((d.docs ?? []).map((x: any) => ({ id: x.id, name: x.name })))
+        else if (d.action === g.Action.CANCEL) res(null)
+      })
+      .build().setVisible(true)
+  })
+  if (!docs) return null
+  return Promise.all(docs.map(async d => {
+    const r = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(d.id)}?alt=media`, { headers: { Authorization: `Bearer ${token}` } })
+    if (r.ok) return { ...d, text: await r.text() }
+    // A Google Doc can't be downloaded as-is: read it as plain text.
+    const x = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(d.id)}/export?mimeType=text/plain`, { headers: { Authorization: `Bearer ${token}` } })
+    if (!x.ok) throw new Error(`Drive would not give "${d.name}" (${r.status}).`)
+    return { ...d, text: await x.text() }
+  }))
+}

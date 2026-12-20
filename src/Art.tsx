@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { askClaude, claudeLinked } from './claudeLink'
 import { msg } from './Library'
-import { addImage, ART_STYLE, deleteImage, getArt, listImages, saveArt, saveCharacter, shrinkImage, type Character, type Img } from './studio'
+import { addImage, ART_STYLES, type ArtStyle, deleteImage, getArt, listImages, saveArt, saveCharacter, shrinkImage, type Character, type Img } from './studio'
 
 type Target =
   | { kind: 'scene'; storyId: string; chapterId: string; sceneId: string; title: string; text: string; cast: string }
@@ -16,6 +16,7 @@ export function ArtPanel({ target, onClose }: { target: Target; onClose: () => v
   const [busy, setBusy] = useState('')
   const [err, setErr] = useState('')
   const [big, setBig] = useState<Img | null>(null)
+  const [style, setStyle] = useState<ArtStyle>(() => (localStorage.getItem('sd-art-style') as ArtStyle) in ART_STYLES ? localStorage.getItem('sd-art-style') as ArtStyle : 'line')
   const file = useRef<HTMLInputElement>(null)
   const key = target.kind === 'scene' ? target.sceneId : target.character.id
   const filter = target.kind === 'scene' ? { storyId: target.storyId, sceneId: target.sceneId } : { characterId: target.character.id }
@@ -42,7 +43,7 @@ export function ArtPanel({ target, onClose }: { target: Target; onClose: () => v
       ? `the key moment of this scene, "${target.title}". Characters and how they look: ${target.cast || '(not recorded; infer from the text)'}\nScene text:\n${target.text.slice(0, 12000)}`
       : `a character portrait of ${target.character.name}${target.character.role ? `, ${target.character.role}` : ''}. Look: ${target.character.look || '(not recorded)'}. Traits: ${target.character.traits || '(not recorded)'}`
     try {
-      const { text } = await askClaude(`Write one detailed prompt for an image generation model to illustrate ${subject}\n\nStyle to use: ${ART_STYLE}\nDescribe composition, each figure's pose, expression, clothing and jewellery, setting and lighting in concrete visual terms. Keep every character visually distinct. Do not name or imitate any real artist, film or existing character. Reply with only the prompt, in English, under 180 words.`)
+      const { text } = await askClaude(`Write one detailed prompt for an image generation model to illustrate ${subject}\n\nStyle to use: ${ART_STYLES[style].text}\nDescribe composition, each figure's pose, expression, clothing and jewellery, setting and lighting in concrete visual terms. Keep every character visually distinct. Do not name or imitate any real artist, film or existing character. Reply with only the prompt, in English, under 180 words.`)
       const t = (text ?? '').trim(); setPrompt(t); await save(t)
     } catch (e) { setErr(msg(e)) } finally { setBusy('') }
   }
@@ -70,6 +71,9 @@ export function ArtPanel({ target, onClose }: { target: Target; onClose: () => v
       <textarea className="artprompt" rows={7} value={prompt ?? ''} disabled={prompt === null} onChange={e => setPrompt(e.target.value)} onBlur={() => save()}
         placeholder="Describe the picture: who is in it, what they wear, the place, the moment." />
       <div className="row tight">
+        <select className="artstyle" aria-label="Picture style" value={style} onChange={e => { const v = e.target.value as ArtStyle; setStyle(v); try { localStorage.setItem('sd-art-style', v) } catch { /* private mode */ } }}>
+          {(Object.keys(ART_STYLES) as ArtStyle[]).map(k => <option key={k} value={k}>{ART_STYLES[k].name}</option>)}
+        </select>
         <button className="btn sm" disabled={!!busy || !claudeLinked()} title={claudeLinked() ? '' : 'Link Claude first'} onClick={write}>{prompt ? 'Rewrite with Claude' : 'Write with Claude'}</button>
         <button className="btn ghost sm" disabled={!prompt} onClick={copy}>Copy prompt</button>
         <span className="muted tiny">{prompt !== saved ? 'Saves when you click away' : prompt ? 'Saved' : ''}</span>
