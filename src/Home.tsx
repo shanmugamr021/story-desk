@@ -14,7 +14,7 @@ interface Todo { id: string; text: string; done?: boolean; at: number; doneAt?: 
 const D = () => { const d = getDb(); if (!d) throw new Error('Not connected'); return d }
 const todos = () => collection(D(), 'todos')
 const enc = encodeURIComponent
-const ACTIVE = ['drafting', 'revising', 'idea']
+const ACTIVE = ['drafting', 'revising']
 const DAY = 86400000
 
 /** Words a day over the last 14 days with writing, from the daily totals Story Desk keeps. */
