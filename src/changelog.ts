@@ -1,6 +1,12 @@
 // What changed in Story Desk, newest first. Add an entry with each release; the footer shows the top version.
 export interface Release { version: string; date: string; title: string; items: string[] }
 export const RELEASES: Release[] = [
+  { version: '1.12', date: '2026-12-20', title: 'Ways to fix each sync item', items: [
+    'Each item from Sync story now shows the problem and, apart from it, one to three ways to fix it.',
+    'Use this fix: Claude rewrites the chapter with that fix and you see every changed line before you apply it. Applying keeps the old chapter under Versions.',
+    'Ask Claude for more ways, and a box for your own idea, which Claude builds on.',
+    'Sync story now brings more story-improvement suggestions, not only problems.',
+  ] },
   { version: '1.11', date: '2026-12-20', title: 'Pictures in the page', items: [
     'A picture you upload for a scene now shows at the start of that scene in Read and Write, like an illustration in a printed book. Click it to see it larger.',
     'Other parts in the chapter list stay folded until you open them.',

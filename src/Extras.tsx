@@ -1,16 +1,16 @@
 // Story plan, issues and characters: the pre-production pages around the manuscript.
 import { useEffect, useMemo, useState } from 'react'
 import { ArtPanel } from './Art'
-import { listStories, logChange, listHistory, type Change, type Part, type Story } from './data'
+import { listStories, logChange, listHistory, savePart, type Change, type Part, type Story } from './data'
 import { msg } from './Library'
-import { isTamil, fmtTime } from './util'
+import { isTamil, fmtTime, diff } from './util'
 import { askClaude, claudeLinked } from './claudeLink'
-import { scenesText } from './scenes'
+import { scenesText, textToScenes, type Scene } from './scenes'
 import { scenesOf } from './Chapter'
 import {
   BOOK_STATUSES, deleteBook, listBooks, saveBook, type Book,
   clashes, deleteCharacter, deleteIssue, getPlan, ISSUE_KINDS, listCharacters, listIssues, saveCharacter, saveIssue, savePlan,
-  getCheck, saveCheck, listPlanVersions, type PlanVersion, type CheckItem, type StoryCheck,
+  getCheck, saveCheck, listPlanVersions, type Fix, type PlanVersion, type CheckItem, type StoryCheck,
   type Character, type Issue, type Plan,
 } from './studio'
 
@@ -42,7 +42,8 @@ export function PlanView({ story, parts }: { story: Story; parts: Part[] }) {
       const cut = body.length > 180000; if (cut) body = body.slice(0, 180000) + '\n…[rest of the story cut for length]'
       const prompt = `You are a senior novel editor helping Shan, a Tamil novelist writing in English and Tamil, turn this story into a timeless masterpiece. Read the whole story below, then do two things.
 1. Write an up-to-date STORY PLAN in Markdown: premise, central conflict, characters (one line each, keep names as written), themes, point of view, and a chapter-by-chapter outline that reflects what is actually written now, marking chapters that are missing or need work. Keep anything still valid from his current plan.
-2. List the most important ISSUES (concrete problems: plot holes, continuity, character consistency, pacing, language) and SUGGESTIONS (ideas that would make the story stronger), each specific and tied to a chapter where it applies. At most 25 items, most important first. Do not repeat open issues he already has.
+2. List the most important ISSUES (concrete problems: plot holes, continuity, character consistency, pacing, language) and SUGGESTIONS (ideas that would make the story stronger: deeper emotion, sharper scenes, stronger themes, richer Tamil texture), each specific and tied to a chapter where it applies. At most 25 items, most important first, with a good mix of both. Do not repeat open issues he already has.
+   For every item, keep the problem in "detail" and give one to three different concrete ways to fix or do it in "fixes", each with a short title and a few sentences on exactly what to change.
 Be candid and specific; do not flatter.
 
 STORY: ${story.title}${story.summary ? ` — ${story.summary}` : ''}
@@ -50,12 +51,12 @@ CURRENT PLAN:\n${plan.text || '(none yet)'}
 OPEN ISSUES HE ALREADY HAS:\n${issues.filter(i => i.status === 'open').map(i => '- ' + i.title).join('\n') || '(none)'}
 STORY TEXT (English, or Tamil where no English exists):${body}
 
-Reply with only a JSON object: {"plan": string, "items": [{"type": "issue" | "suggestion", "title": string, "detail": string, "kind": "plot|continuity|character|pacing|language|research|other", "chapter_id": string?}]}. Use only chapter_id values given above.`
+Reply with only a JSON object: {"plan": string, "items": [{"type": "issue" | "suggestion", "title": string, "detail": string, "kind": "plot|continuity|character|pacing|language|research|other", "chapter_id": string?, "fixes": [{"title": string, "how": string}]}]}. Use only chapter_id values given above.`
       const { value } = await askClaude(prompt, { json: true, careful })
       const v = (value ?? {}) as { plan?: unknown; items?: unknown }
       const items: CheckItem[] = (Array.isArray(v.items) ? v.items : []).filter((x: any) => x && typeof x.title === 'string').slice(0, 30).map((x: any, i: number) => ({
         id: Date.now().toString(36) + i, type: x.type === 'suggestion' ? 'suggestion' : 'issue', title: String(x.title).trim(), detail: x.detail ? String(x.detail) : undefined,
-        kind: ISSUE_KINDS.includes(x.kind) ? x.kind : 'other', chapterId: chapters.some(c => c.id === x.chapter_id) ? x.chapter_id : undefined, state: 'pending',
+        kind: ISSUE_KINDS.includes(x.kind) ? x.kind : 'other', chapterId: chapters.some(c => c.id === x.chapter_id) ? x.chapter_id : undefined, state: 'pending', fixes: toFixes(x.fixes),
       }))
       const c: StoryCheck = { at: Date.now(), plan: typeof v.plan === 'string' && v.plan.trim() ? v.plan.trim() : undefined, planState: 'pending', items, note: cut ? 'The story was too long to send whole; Claude read the first part.' : undefined }
       await saveCheck(story.id, c); setCheck(c)
@@ -67,6 +68,13 @@ Reply with only a JSON object: {"plan": string, "items": [{"type": "issue" | "su
     if (state === 'accepted') await saveIssue(story.id, { title: it.title, detail: it.detail, kind: it.type === 'suggestion' ? 'other' : it.kind || 'other', chapterId: it.chapterId, status: 'open', at: Date.now() }, `Accepted from Sync story: ${it.title}`)
     else if (state === 'dismissed') await logChange(story.id, `Dismissed from Sync story: ${it.title}`)
     const c = { ...check, items: check.items.map(x => x.id === it.id ? { ...x, state } : x) }; await saveCheck(story.id, c); setCheck(c)
+  }
+  const updateItem = async (id: string, patch: Partial<CheckItem>) => {
+    setCheck(cur => {
+      if (!cur) return cur
+      const c = { ...cur, items: cur.items.map(x => x.id === id ? { ...x, ...patch } : x) }
+      saveCheck(story.id, c).catch(e => setErr(msg(e))); return c
+    })
   }
   const setPlanState = async (state: 'accepted' | 'dismissed') => {
     if (!check) return
@@ -100,13 +108,8 @@ Reply with only a JSON object: {"plan": string, "items": [{"type": "issue" | "su
       {pending.length > 0 && (
         <div className="pending">
           <h2 className="subh2">Pending from the last sync · {pending.length}</h2>
-          {pending.map(it => (
-            <div key={it.id} className={`proposal p-${it.type}`}>
-              <div className="p-head"><span className="tag">{it.type === 'suggestion' ? 'suggestion' : it.kind}</span> {it.title}{chTitle(it.chapterId) && <span className="muted"> · {chTitle(it.chapterId)}</span>}</div>
-              {it.detail && <p className="small">{it.detail}</p>}
-              <div className="row tight"><button className="btn primary sm" onClick={() => setItem(it, 'accepted')}>Accept as issue</button><button className="btn ghost sm" onClick={() => setItem(it, 'dismissed')}>Dismiss</button></div>
-            </div>
-          ))}
+          {pending.map(it => <PendingCard key={it.id} it={it} story={story} chapters={chapters} careful={careful} chTitle={chTitle(it.chapterId)}
+            onState={s => setItem(it, s)} onChange={patch => updateItem(it.id, patch)} />)}
         </div>
       )}
       <h2 className="subh2">Your plan</h2>
@@ -121,6 +124,112 @@ Reply with only a JSON object: {"plan": string, "items": [{"type": "issue" | "su
         if (dirty && !confirm('Your plan has unsaved changes. Restoring replaces them. Go on?')) return
         if (confirm(`Restore the plan from ${fmtTime(v.savedAt)}? The plan you have now is kept as a version too.`)) save(v.text, plan.text, `Restored the plan from ${fmtTime(v.savedAt)}`)
       }} />
+    </div>
+  )
+}
+
+const toFixes = (l: unknown): Fix[] => (Array.isArray(l) ? l : []).filter((f: any) => f && typeof f.title === 'string' && typeof f.how === 'string').slice(0, 5)
+  .map((f: any, i: number) => ({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + i, title: f.title.trim(), how: f.how.trim() }))
+
+/** One pending item from a sync: the problem, ways to fix it, your own note, and what to do with it. */
+function PendingCard({ it, story, chapters, careful, chTitle, onState, onChange }: {
+  it: CheckItem; story: Story; chapters: Part[]; careful: boolean; chTitle?: string
+  onState: (s: CheckItem['state']) => void; onChange: (patch: Partial<CheckItem>) => void
+}) {
+  const [note, setNote] = useState(it.myNote ?? '')
+  const [busy, setBusy] = useState('')
+  const [err, setErr] = useState('')
+  const [preview, setPreview] = useState<{ fix: Fix; scenes: Scene[]; old: Scene[]; text: string; oldText: string } | null>(null)
+  const ch = chapters.find(c => c.id === it.chapterId)
+  const linked = claudeLinked()
+  const saveNote = () => { if ((it.myNote ?? '') !== note.trim()) onChange({ myNote: note.trim() || undefined }) }
+  const more = async () => {
+    saveNote(); setErr(''); setBusy('Claude is thinking of more ways…')
+    try {
+      const { value } = await askClaude(`You are a senior novel editor helping Shan, a Tamil novelist, with his story "${story.title}".
+The ${it.type === 'suggestion' ? 'suggestion' : 'problem'}: ${it.title}
+${it.detail ?? ''}
+${note.trim() ? `Shan's own idea for it (build on this first and respect it): ${note.trim()}
+` : ''}Ways already offered (do not repeat them): ${(it.fixes ?? []).map(f => f.title).join('; ') || 'none'}
+${ch ? `The chapter it concerns, "${ch.title}":
+${scenesText(scenesOf(ch), 'en').slice(0, 40000)}` : ''}
+
+Give two or three new, concrete ways to fix or do this, each different from the others, each with a short title and a few sentences on exactly what to change. Reply with only JSON: {"fixes": [{"title": string, "how": string}]}`, { json: true, careful })
+      const add = toFixes((value as { fixes?: unknown } | undefined)?.fixes)
+      if (!add.length) throw new Error('Claude did not send any new ways. Try again.')
+      onChange({ fixes: [...(it.fixes ?? []), ...add], myNote: note.trim() || undefined })
+    } catch (e) { setErr(msg(e)) } finally { setBusy('') }
+  }
+  const use = async (fix: Fix) => {
+    if (!ch) return
+    saveNote(); setErr(''); setBusy(`Claude is rewriting "${ch.title}" with this fix…`)
+    try {
+      const old = scenesOf(ch), oldText = scenesText(old, 'en')
+      const { value } = await askClaude(`You are editing Shan's novel "${story.title}". Rewrite the chapter below to apply this change, and change nothing else: keep his voice, his wording, scene headings ("## ..."), names and every paragraph that the change does not touch exactly as written.
+Change to make: ${fix.title}. ${fix.how}
+${note.trim() ? `Shan's own note on it: ${note.trim()}
+` : ''}The problem it answers: ${it.title}. ${it.detail ?? ''}
+
+CHAPTER "${ch.title}":
+${oldText}
+
+Reply with only JSON: {"text": string (the whole chapter, scene headings as "## Title", paragraphs separated by a blank line), "change": string (one line on what you changed)}`, { json: true, careful: true })
+      const text = String((value as { text?: unknown } | undefined)?.text ?? '').trim()
+      if (!text) throw new Error('Claude did not send the chapter back. Try again.')
+      // Keep the Tamil of every paragraph that did not change.
+      const ta = new Map<string, string>(); old.forEach(s => s.rows.forEach(r => { if (r.en.trim() && r.ta.trim()) ta.set(r.en.trim(), r.ta) }))
+      const scenes = textToScenes(text, ch.title).map(s => ({ ...s, rows: s.rows.map(r => r.en && ta.has(r.en.trim()) ? { ...r, ta: ta.get(r.en.trim())! } : r) }))
+      setPreview({ fix, scenes, old, text: scenesText(scenes, 'en'), oldText })
+    } catch (e) { setErr(msg(e)) } finally { setBusy('') }
+  }
+  const apply = async () => {
+    if (!preview || !ch) return
+    setBusy('Saving…')
+    try {
+      await savePart(story.id, { ...ch, scenes: preview.scenes }, { ...ch, scenes: preview.old }, `Fix from Sync story: ${preview.fix.title}`)
+      onChange({ fixes: (it.fixes ?? []).map(f => f.id === preview.fix.id ? { ...f, used: true } : f), state: 'accepted' })
+      setPreview(null)
+    } catch (e) { setErr(msg(e)) } finally { setBusy('') }
+  }
+  const asIssue = async (fix?: Fix) => {
+    saveNote()
+    await saveIssue(story.id, { title: it.title, detail: [it.detail, fix ? `Fix to use: ${fix.title}. ${fix.how}` : '', note.trim() ? `My note: ${note.trim()}` : ''].filter(Boolean).join('\n\n'), kind: it.type === 'suggestion' ? 'other' : it.kind || 'other', chapterId: it.chapterId, status: 'open', at: Date.now() }, `Accepted from Sync story: ${it.title}`)
+    onChange({ state: 'accepted' })
+  }
+  return (
+    <div className={`proposal p-${it.type}`}>
+      <div className="p-head"><span className="tag">{it.type === 'suggestion' ? 'suggestion' : it.kind}</span> {it.title}{chTitle && <span className="muted"> · {chTitle}</span>}</div>
+      {it.detail && <p className="small">{it.detail}</p>}
+      {(it.fixes?.length ?? 0) > 0 && (
+        <div className="fixes">
+          <div className="tiny muted fixes-h">Ways to fix it</div>
+          {it.fixes!.map((f, i) => (
+            <div key={f.id} className={`fix ${f.used ? 'used' : ''}`}>
+              <div><strong>{i + 1}. {f.title}</strong>{f.used && <span className="tag">used</span>}<p className="small">{f.how}</p></div>
+              <div className="row tight">
+                {ch && <button className="btn sm" disabled={!!busy || !linked} title={linked ? `Claude rewrites ${ch.title} with this fix; you see the change before it is saved` : 'Link Claude first'} onClick={() => use(f)}>Use this fix</button>}
+                <button className="btn ghost sm" disabled={!!busy} onClick={() => asIssue(f)}>Add as issue</button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      <textarea className="mynote" rows={2} value={note} onChange={e => setNote(e.target.value)} onBlur={saveNote} placeholder="Your own idea for this, if any. Claude builds on it when you ask for more ways." />
+      {busy && <div className="chat-thinking"><span className="chat-thinking-mark" aria-hidden><span /><span /><span /></span>{busy}</div>}
+      {err && <p className="error">{err}</p>}
+      {preview && (
+        <div className="fixpreview">
+          <div className="row between tight"><strong>"{preview.fix.title}" in {ch?.title}</strong>
+            <span className="row tight"><button className="btn primary sm" disabled={!!busy} onClick={apply}>Apply to the chapter</button><button className="btn ghost sm" onClick={() => setPreview(null)}>Discard</button></span></div>
+          <p className="tiny muted">Lines marked − go, lines marked + come in. Applying keeps the chapter as it is now under Versions.</p>
+          <pre className="diff">{diff(preview.oldText, preview.text).filter(l => l.t !== 'same').map((l, i) => <div key={i} className={l.t}>{l.t === 'add' ? '+ ' : '− '}{l.s}</div>)}</pre>
+        </div>
+      )}
+      <div className="row tight">
+        <button className="btn sm" disabled={!!busy || !linked} title={linked ? '' : 'Link Claude first'} onClick={more}>{it.fixes?.length ? 'Ask Claude for more ways' : 'Ask Claude for ways to fix it'}</button>
+        <button className="btn primary sm" disabled={!!busy} onClick={() => asIssue()}>Accept as issue</button>
+        <button className="btn ghost sm" disabled={!!busy} onClick={() => onState('dismissed')}>Dismiss</button>
+      </div>
     </div>
   )
 }
