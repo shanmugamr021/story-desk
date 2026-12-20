@@ -687,3 +687,7 @@ label.inl { display: inline-flex; align-items: center; gap: 6px; margin: 0; font
   .player-pos { display: none }
   .tl-land { min-width: 100px }
 }
+
+.revtools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px }
+.revtools input { flex: 1 1 220px; min-width: 0 }
+.revtools select { width: auto; flex: 0 0 auto }

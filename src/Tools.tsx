@@ -522,7 +522,7 @@ export function BookReviews({ book, books }: { book: Book; books: Book[] }) {
   return (
     <div className="bookrev">
       <div className="row between tight"><span className="tiny muted">Your reviews</span><button className="btn sm" onClick={() => setEdit({ bookId: book.id, bookTitle: book.title, author: book.author, rating: book.rating })}>Write a review</button></div>
-      {list?.map(r => <button key={r.id} className="revrow" onClick={() => setEdit(r)}><span className="small">{fmtDate(Date.parse(r.written ?? '') || r.at)} · {r.state === 'draft' ? 'draft' : 'finished'}{r.rating ? ' · ' + stars(r.rating) : ''}</span><span className="tiny muted clamp2" lang={r.lang === 'Tamil' ? 'ta' : undefined}>{r.text}</span></button>)}
+      {list?.map(r => <button key={r.id} className="revrow" onClick={() => setEdit(r)}><span className="small">{r.written ? fmtDate(Date.parse(r.written)) : r.source === 'gemini' ? 'From Gemini' : fmtDate(r.at)} · {r.state === 'draft' ? 'draft' : 'finished'}{r.rating ? ' · ' + stars(r.rating) : ''}</span><span className="tiny muted clamp2" lang={r.lang === 'Tamil' ? 'ta' : undefined}>{r.text}</span></button>)}
       {edit && <ReviewEditor r={edit} books={books} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); load() }} />}
     </div>
   )
@@ -548,7 +548,7 @@ export function ReviewsPage() {
       <nav className="crumbs"><a href="#/books">Books</a> <span>›</span> <span>Reviews</span></nav>
       <div className="row between"><h1 className="ptitle2">Book reviews</h1><div className="row tight"><button className="btn" onClick={() => setPaste(!paste)}>Paste in a review</button><button className="btn primary" onClick={() => setEdit({})}>Write a review</button></div></div>
       {paste && <PasteReview books={books} onDone={() => { setPaste(false); load() }} />}
-      <div className="row tight booktools"><input value={q} onChange={e => setQ(e.target.value)} placeholder="Search reviews" />
+      <div className="row tight revtools"><input value={q} onChange={e => setQ(e.target.value)} placeholder="Search reviews" />
         <select aria-label="State" value={st} onChange={e => setSt(e.target.value)}><option value="">Drafts and finished</option><option value="draft">Drafts</option><option value="finished">Finished</option></select>
         <select aria-label="Language" value={lng} onChange={e => setLng(e.target.value)}><option value="">Both languages</option><option>Tamil</option><option>English</option></select>
         <label className="inl">Sort<select value={sort} onChange={e => setSort(e.target.value as typeof sort)}><option value="date">Newest first</option><option value="book">Book title</option><option value="rating">Rating</option></select></label>
@@ -559,7 +559,7 @@ export function ReviewsPage() {
           <li key={r.id}><button className="card revcard" onClick={() => setEdit(r)}>
             <span className="bk-thumb"><Cover b={{ title: r.bookTitle, author: r.author ?? b?.author ?? '', cover: b?.cover }} /></span>
             <span className="grow"><strong lang={ta(r.bookTitle)}>{r.bookTitle}</strong>{(r.author ?? b?.author) && <span className="muted small"> · {coverAuthor(r.author ?? b?.author)}</span>}
-              <span className="small block">{fmtDate(when(r))}{r.rating ? ' · ' + stars(r.rating) : ''} · <span className={`pill tiny ${r.state}`}>{r.state}</span>{r.lang ? ` · ${r.lang}` : ''}</span>
+              <span className="small block">{r.written ? fmtDate(Date.parse(r.written)) : r.source === 'gemini' ? 'From Gemini, date not noted' : fmtDate(r.at)}{r.rating ? ' · ' + stars(r.rating) : ''} · <span className={`pill tiny ${r.state}`}>{r.state}</span>{r.lang ? ` · ${r.lang}` : ''}</span>
               <span className="small clamp3" lang={r.lang === 'Tamil' ? 'ta' : undefined}>{r.text}</span></span>
           </button></li>) })}</ul>)}
       {edit && <ReviewEditor r={edit} books={books} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); load() }} />}
