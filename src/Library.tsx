@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { go } from './App'
 import { exportLibrary, importLibrary, KINDS, listStories, newStory, type Kind, type LibraryFile, type Story } from './data'
 import { download, fmtDate, isTamil, ONE } from './util'
+import { pickFromDrive } from './drive'
 
 export function Library() {
   const [list, setList] = useState<Story[] | null>(null)
@@ -86,11 +87,14 @@ function NewStory({ order, onClose }: { order: number; onClose: () => void }) {
 function Tools({ empty, onDone }: { empty: boolean; onDone: () => void }) {
   const [step, setStep] = useState('')
   const [err, setErr] = useState('')
-  const pick = async (f?: File) => {
-    if (!f) return
+  const pick = async (f?: File) => { if (f) await load(() => f.text()) }
+  const fromDrive = () => load(async () => { setStep('Opening your Drive…'); const t = await pickFromDrive(); if (t === null) setStep(''); return t })
+  const load = async (get: () => Promise<string | null>) => {
     setErr('')
     try {
-      const data = JSON.parse(await f.text()) as LibraryFile
+      const text = await get()
+      if (text === null) return
+      const data = JSON.parse(text) as LibraryFile
       const r = await importLibrary(data, (d, t, title) => setStep(title ? `Loading ${d + 1} of ${t}: ${title}` : 'Finishing…'))
       setStep(`Done: ${r.added} stories added${r.skipped ? `, ${r.skipped} you already had were left as they are` : ''}.`)
       onDone()
@@ -100,8 +104,9 @@ function Tools({ empty, onDone }: { empty: boolean; onDone: () => void }) {
   return (
     <div className="panel">
       <h3>{empty ? 'Load your library' : 'Import and backup'}</h3>
-      {empty && <p>Your library is empty. Pick the file <b>story-desk-library.json</b> from the My Stories folder in your Google Drive to load all your stories.</p>}
-      <label className="file">Pick a library file<input type="file" accept=".json,application/json" onChange={e => pick(e.target.files?.[0])} /></label>
+      {empty && <p>Your library is empty. Tap <b>Load from Google Drive</b> and pick <b>story-desk-library.json</b> from your My Stories folder to load all your stories.</p>}
+      <div className="row"><button className="btn primary" onClick={fromDrive}>Load from Google Drive</button></div>
+      <label className="file">Or pick a downloaded file<input type="file" accept=".json,application/json" onChange={e => pick(e.target.files?.[0])} /></label>
       <p className="muted small">Stories you already have are left as they are, so loading the same file twice is safe.</p>
       {!empty && <button className="btn" onClick={backup}>Download a backup of everything</button>}
       {step && <p>{step}</p>}
