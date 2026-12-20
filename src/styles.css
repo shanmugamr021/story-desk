@@ -922,3 +922,9 @@ button.toplink { background: none; border: 0; cursor: pointer; font: 600 14px va
 .proj.isfocus { border-color: var(--amber, var(--accent)) }
 .proj.parked { opacity: .78 }
 .proj.parked:hover { opacity: 1 }
+
+/* Claude's Share, Comment and people controls, inside Story Desk's own top bar (Claude page only) */
+.claudetools { display: inline-flex; align-items: center; gap: 6px; --claude-height: 34px; --claude-radius: 999px; --claude-font-family: var(--sans); --claude-color: var(--text); --claude-background: var(--panel) }
+.claudetools:empty { display: none }
+[data-theme="quest"] .claudetools { --claude-background: #fff; --claude-color: #17140f }
+@media (max-width: 820px) { .claudetools claude-people { display: none } }

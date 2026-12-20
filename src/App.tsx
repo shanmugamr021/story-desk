@@ -91,6 +91,7 @@ function Shell({ user, children }: { user?: User; children: React.ReactNode }) {
         <a href="#/" className="brand"><span className="logo" aria-hidden>✒</span> Story Desk</a>
         {user && <TopNav on={on} />}
         <span className="topright">
+          {import.meta.env.MODE === 'claude' && <span className="claudetools"><claude-people /><claude-comment /><claude-share /></span>}
           {user && <SyncButton />}
           <ClaudeBadge />
           <ThemeToggle />
