@@ -153,7 +153,6 @@ function TodayHour({ projects, stories, partsBy, issuesBy, pendingBy, ready }: {
   const taskStory = stories.find(x => x.id === t?.task?.storyId)
   const projOfTask = projects.find(p => p.id === t?.task?.projectId) ?? (taskStory ? projects.find(p => p.storyIds.includes(taskStory.id)) : undefined)
   const from = taskStory?.title ?? projOfTask?.title ?? proj?.title
-  const outside = !!(proj && t?.task && taskStory && !proj.storyIds.includes(taskStory.id))
   const day = DAYS[new Date().getDay()]
   return (
     <section className="today">
@@ -169,7 +168,7 @@ function TodayHour({ projects, stories, partsBy, issuesBy, pendingBy, ready }: {
         <button className="btn" onClick={() => move(false)}>Give me one more</button>
       </> : !t.task ? <p className="muted">Nothing left to suggest from your books. Add planned stories to a book, or ask Claude.</p> : <>
         <p className="today-task" lang={isTamil(t.task.text) ? 'ta' : undefined}>{t.task.text}</p>
-        <p className="small muted">{t.task.why}{outside ? ` ${proj!.title} has nothing ready for an hour's work yet.` : ''}</p>
+        <p className="small muted">{t.task.why}</p>
         {t.task.issue && <IssueBrief task={t.task} parts={partsBy[t.task.storyId ?? ''] ?? []} />}
         <div className="today-actions">
           <a className="btn primary" href={t.task.href}>Start</a>
