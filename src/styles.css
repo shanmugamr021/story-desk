@@ -836,3 +836,5 @@ a.proj-title:hover { text-decoration: underline }
 [data-theme="quest"] .card.contest h3 a { color: var(--text) !important }
 [data-theme="quest"] .card.contest h3 a::after { content: ' ↗'; font-size: .7em; color: var(--muted) }
 [data-theme="quest"] .card.contest h3 { font-family: var(--sans); font-weight: 700 }
+.qlist { grid-template-columns: minmax(0, 1fr) }
+[data-theme="quest"] .top .btn.ghost { border-color: var(--line); background: #fff }
