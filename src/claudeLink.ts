@@ -6,7 +6,9 @@
 type Row = { id: string; en?: string; ta?: string }
 type Waiter = { resolve: (rows: Row[]) => void; reject: (e: Error) => void; onProgress?: (done: number, total: number) => void }
 
-const okOrigin = (o: string) => /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*\.claudeusercontent\.com$/.test(o)
+/** The Claude translator page's own frame origin (it carries the page's fixed id), so no other page can pose as it. */
+const TRANSLATOR_ORIGIN = 'https://090cdf8e-01f4-4cf1-9817-988f974b2bf0.frame.claudeusercontent.com'
+const okOrigin = (o: string) => o === TRANSLATOR_ORIGIN
 let link: { win: Window; origin: string } | null = null
 const waiters = new Map<string, Waiter>()
 const subs = new Set<() => void>()
@@ -18,7 +20,7 @@ export const onLinkChange = (f: () => void) => { subs.add(f); return () => { sub
 
 addEventListener('message', e => {
   const d = e.data || {}
-  if (!okOrigin(e.origin) || !e.source || e.source !== window.opener) return
+  if (!okOrigin(e.origin) || !e.source) return
   if (d.format === 'claude-translator-ready') {
     link = { win: e.source as Window, origin: e.origin }
     subs.forEach(f => f())
@@ -36,7 +38,7 @@ addEventListener('message', e => {
 
 /** Says hello to the page that opened Story Desk; it answers only if it is the Claude translator. Carries no story text. */
 export function helloClaude() {
-  try { window.opener?.postMessage({ format: 'story-desk-hello' }, '*') } catch { /* no opener */ }
+  try { window.opener?.postMessage({ format: 'story-desk-hello' }, TRANSLATOR_ORIGIN) } catch { /* no opener */ }
 }
 helloClaude()
 

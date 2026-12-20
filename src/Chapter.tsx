@@ -95,10 +95,6 @@ export function ChapterView({ story, part, sceneId, onSaved }: { story: Story; p
         .then(rows => applyRows(rows), e => setTr(x => x && { ...x, note: msg(e) }))
       return
     }
-    if (openedByTranslator()) {
-      setErr('This tab has lost its link to the Claude translator, because the translator tab was closed or reloaded. Close this tab, open the Claude translator again, and press "Open Story Desk linked to Claude". Your unsaved changes here stay until you close the tab, so save first.')
-      return
-    }
     navigator.clipboard.writeText(payload).then(() => setTr({ ...base, copied: true }), () => setTr({ ...base, copied: false, text: payload }))
   }
   const trMissing = (scene: Scene) => sendToClaude(scene, scene.rows
@@ -171,10 +167,10 @@ export function ChapterView({ story, part, sceneId, onSaved }: { story: Story; p
               </header>
               {tr?.sceneId === s.id && (
                 <div className="trpanel">
-                  {tr.auto ? <p>Sent {tr.count} paragraph{tr.count > 1 ? 's' : ''} to the Claude translator tab.</p> : <p>{tr.copied ? `Copied ${tr.count} paragraph${tr.count > 1 ? 's' : ''} for Claude.` : `Your browser didn't let me copy. Select the box below and copy it.`} Open the translator, paste, press Translate, then Copy. Come back here and press Paste translations.</p>}
+                  {tr.auto ? <p>Sent {tr.count} paragraph{tr.count > 1 ? 's' : ''} to the Claude translator tab.</p> : <p>{tr.copied ? `Copied ${tr.count} paragraph${tr.count > 1 ? 's' : ''} for Claude.` : `Your browser didn't let me copy. Select the box below and copy it.`} {openedByTranslator() ? ' Go to your Claude translator tab, paste, press Translate, then Copy. Come back here and press Paste translations. To skip this next time, press "Open Story Desk linked to Claude" there.' : ' Open the translator, paste, press Translate, then Copy. Come back here and press Paste translations.'}</p>}
                   {!tr.auto && !tr.copied && tr.text && <textarea className="trbox" readOnly value={tr.text} onFocus={e => e.currentTarget.select()} />}
                   {!tr.auto && <div className="row">
-                    <a className="btn primary sm" href={translatorUrl} target="_blank" rel="noopener">Open the Claude translator</a>
+                    {!openedByTranslator() && <a className="btn primary sm" href={translatorUrl} target="_blank" rel="noopener">Open the Claude translator</a>}
                     <button className="btn sm" onClick={pasteTranslations}>Paste translations</button>
                     <button className="btn ghost sm" onClick={() => setTr(null)}>Close</button>
                   </div>}

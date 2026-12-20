@@ -59,6 +59,14 @@ function ClaudeBadge() {
   const [, tick] = useState(0)
   useEffect(() => { const off = onLinkChange(() => tick(n => n + 1)); const t = setInterval(() => tick(n => n + 1), 3000); return () => { off(); clearInterval(t) } }, [])
   if (claudeLinked()) return <span className="badge ok" title="Translate buttons send paragraphs to the Claude translator tab">Claude linked</span>
-  if (openedByTranslator()) return <span className="badge warn" title="The Claude translator tab was closed or reloaded">Claude link lost</span>
+  if (openedByTranslator()) return (
+    <details className="linkhelp">
+      <summary className="badge warn">Claude link lost</summary>
+      <div className="linkhelp-body">
+        <p>The Claude translator tab was closed or reloaded, so translate buttons now use copy and paste.</p>
+        <p>To link again: open the Story Desk translator in Claude and press <b>Open Story Desk linked to Claude</b>. It reconnects this tab if it can, or opens a new linked one. Save your chapter first.</p>
+      </div>
+    </details>
+  )
   return null
 }

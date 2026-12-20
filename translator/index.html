@@ -65,7 +65,7 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
 
 <section class="step" style="margin-top:16px">
 <h2>Or link Story Desk to this page</h2>
-<p class="small mute">Open Story Desk from here and keep this tab open (don't reload it). Story Desk's translate buttons then fill the Tamil or English by themselves. No copy and paste.</p>
+<p class="small mute">Open Story Desk from here and keep this tab open. If the link breaks, press the button again: it reconnects an open Story Desk tab. Story Desk's translate buttons then fill the Tamil or English by themselves. No copy and paste.</p>
 <div class="bar"><button id="link" class="main">Open Story Desk linked to Claude</button><span id="linkstate" class="small"></span></div>
 </section>
 
@@ -202,8 +202,15 @@ const SD = 'https://shanmugamr021.github.io'
 const linkState = $('linkstate')
 let queue = Promise.resolve()
 $('link').onclick = () => {
-  const w = window.open(SD + '/story-desk/#/', 'story-desk-linked')
-  linkState.textContent = w ? 'Opening Story Desk… keep this tab open.' : 'Your browser opened it without a link back. Use copy and paste above instead.'
+  // Reuse a Story Desk tab this browser already opened from here; otherwise open a new one.
+  let w = null, fresh = false
+  try { w = window.open('', 'story-desk-linked') } catch {}
+  if (w) { try { if (w.location.href === 'about:blank') { w.location.href = SD + '/story-desk/#/'; fresh = true } } catch { /* an open Story Desk tab */ } }
+  if (!w) { linkState.textContent = 'Your browser blocked the new tab. Allow pop-ups for this page, or use copy and paste above.'; return }
+  if (fresh) { linkState.textContent = 'Opening Story Desk… keep this tab open.'; return }
+  for (const t of [0, 600, 1800]) setTimeout(() => { try { w.postMessage({ format: 'claude-translator-ready', ok: !!sample }, SD) } catch {} }, t)
+  linkState.textContent = 'Reconnected to your open Story Desk tab. Keep this tab open.'
+  try { w.focus() } catch {}
 }
 addEventListener('message', e => {
   if (e.origin !== SD || !e.source) return
