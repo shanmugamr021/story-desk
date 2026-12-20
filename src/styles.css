@@ -223,3 +223,8 @@ textarea.cell::placeholder { color: #4d443b }
 .linkhint { max-width: 260px }
 .urlbox { width: 300px; font-size: 12px; padding: 4px 6px }
 @media (max-width: 820px) { .linkhint { display: none } }
+/* Floating paragraph tools sit over the side being edited or pointed at, and never over the scene header */
+.row-tools { left: 0; right: auto }
+.cols-both .row2:has(textarea.cell.ta:focus) .row-tools,
+.cols-both .row2:not(:focus-within):has(textarea.cell.ta:hover) .row-tools { left: calc(50% + 14px) }
+.cols-h + .row2 .row-tools { top: auto; bottom: -34px }
