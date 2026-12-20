@@ -7,7 +7,7 @@ import { askClaude, claudeLinked, onLinkChange } from './claudeLink'
 import { addPart, getDb, listParts, listStories, newStory, type Story } from './data'
 import { msg } from './Library'
 import { rid, textToRows } from './scenes'
-import { listCharacters } from './studio'
+import { listCharacters, saveCharacter } from './studio'
 import { fmtTime, isTamil } from './util'
 
 interface Heroine { name: string; age: number; look: string; background: string; nature: string; wants: string; guard: string }
@@ -123,6 +123,14 @@ Reply with only JSON: {"reply": string, "delta": number, "why": string, "craft":
       onChange({ ...p, turns: [...turns.slice(0, -1), mine, { who: 'her', text: v.reply }], affinity: Math.max(0, Math.min(100, p.affinity + delta)), ended: !!v.end && !p.ended })
     } catch (e) { setErr(msg(e)); onChange({ ...p, turns: turns.slice(0, -1) }); setText(t) } finally { setBusy(false) }
   }
+  /** Puts her, and the hero Claude made, on the Characters page, linked to the story if there is one. */
+  const keepCast = async (sid?: string) => {
+    const have = await listCharacters()
+    const mine = (n: string) => have.find(c => c.name.toLowerCase() === n.toLowerCase() && (c.notes ?? '').includes('Story Play'))
+    const hc = mine(h.name)
+    await saveCharacter({ ...(hc ?? {}), name: h.name, storyIds: [...new Set([...(hc?.storyIds ?? []), ...(sid ? [sid] : [])])], role: h.background, look: `Age ${h.age}. ${h.look}`, traits: `${h.nature} Wants: ${h.wants} Guarded about: ${h.guard}`, notes: `From Story Play: ${p.title}. ${p.place}.` })
+    if (p.heroSketch) { const he = mine(p.hero); await saveCharacter({ ...(he ?? {}), name: p.hero, storyIds: [...new Set([...(he?.storyIds ?? []), ...(sid ? [sid] : [])])], role: p.heroSketch, notes: `From Story Play: ${p.title}. The hero you played.` }) }
+  }
   const prose = () => [p.opening, ...p.turns.map(x => x.who === 'me' ? x.text : x.text)].join('\n\n')
   const toStory = async (target?: Story) => {
     try {
@@ -130,7 +138,8 @@ Reply with only JSON: {"reply": string, "delta": number, "why": string, "craft":
       if (!sid) { const all = await listStories(); sid = await newStory(p.title, 'game', all.length) }
       const parts = await listParts(sid)
       await addPart(sid, p.title, 'chapter', parts.reduce((m, x) => Math.max(m, x.order), -1) + 1, [{ id: rid(), title: p.title, rows: textToRows(prose()) }], `Story Play with ${h.name}: ${p.situation}`)
-      setDone(`Saved as a chapter in ${target?.title ?? 'a new story'}.`); setSendTo(null)
+      await keepCast(sid).catch(() => {})
+      setDone(`Saved as a chapter in ${target?.title ?? 'a new story'}, and ${h.name} is on the Characters page.`); setSendTo(null)
       onChange({ ...p, ending: sid })
     } catch (e) { setErr(msg(e)) }
   }
@@ -165,6 +174,7 @@ Reply with only JSON: {"reply": string, "delta": number, "why": string, "craft":
       <div className="row tight">
         <button className="btn sm" onClick={() => toStory()}>Turn into a new story</button>
         <button className="btn ghost sm" onClick={async () => setSendTo((await listStories()).filter(s => s.kind !== 'note'))}>Add to an existing story</button>
+        <button className="btn ghost sm" onClick={async () => { try { await keepCast(); setDone(`${h.name}${p.heroSketch ? ' and ' + p.hero + ' are' : ' is'} on the Characters page.`) } catch (e) { setErr(msg(e)) } }}>Save to Characters</button>
         {done && <span className="ok small">{done}</span>}
       </div>
       {sendTo && <div className="card"><p className="small">Add this scene as a new chapter in:</p><div className="storypick">{sendTo.map(s => <button key={s.id} className="link" onClick={() => toStory(s)}>{s.title}</button>)}</div><button className="btn ghost sm" onClick={() => setSendTo(null)}>Cancel</button></div>}

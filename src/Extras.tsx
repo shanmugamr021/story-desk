@@ -15,7 +15,7 @@ import {
   BOOK_STATUSES, deleteBook, listBooks, saveBook, setBookCover, findCover, shrinkCover, coverKey, setCoverKey, type Book,
   clashes, deleteCharacter, deleteIssue, getPlan, ISSUE_KINDS, listCharacters, listIssues, saveCharacter, saveIssue, savePlan,
   getCheck, saveCheck, getCatchUp, saveCatchUp, CATCHUP_ASK, type CatchUp, listPlanVersions, type Fix, type PlanVersion, type CheckItem, type StoryCheck,
-  type Character, type Issue, type Plan,
+  type Character, type Issue, type Plan, listImages, type Img,
 } from './studio'
 
 const enc = encodeURIComponent
@@ -364,6 +364,15 @@ export function CharactersPage({ storyId, embedded }: { storyId?: string; embedd
   const clash = useMemo(() => clashes(list ?? []), [list])
   const title = (id: string) => stories.find(s => s.id === id)?.title ?? id
   const shown = (list ?? []).filter(c => !only || c.storyIds.includes(only))
+  const [pics, setPics] = useState<Img[]>([])
+  useEffect(() => { listImages({}).then(l => setPics(l.filter(i => i.characterId).sort((a, b) => b.at - a.at)), () => {}) }, [art])
+  // Grouped by each character's first story, in your library's order.
+  const groups = useMemo(() => {
+    const m = new Map<string, Character[]>()
+    for (const c of shown) { const k = only || c.storyIds[0] || ''; m.set(k, [...(m.get(k) ?? []), c]) }
+    const order = (id: string) => { const i = stories.findIndex(s => s.id === id); return i < 0 ? 9999 : i }
+    return [...m].sort((a, b) => order(a[0]) - order(b[0]))
+  }, [shown, stories, only])
   const editClash = edit ? clashes([...(list ?? []).filter(c => c.id !== edit.id), { ...edit, id: 'edit', updatedAt: 0 }]).filter(x => x.a.id === 'edit' || x.b.id === 'edit') : []
   const save = async () => {
     if (!edit?.name.trim()) return
@@ -395,6 +404,7 @@ export function CharactersPage({ storyId, embedded }: { storyId?: string; embedd
           <label>Nature and traits<textarea rows={2} value={edit.traits ?? ''} onChange={e => setEdit({ ...edit, traits: e.target.value })} /></label>
           <label>Voice (how they speak)<input value={edit.voice ?? ''} onChange={e => setEdit({ ...edit, voice: e.target.value })} /></label>
           <label>Notes<textarea rows={2} value={edit.notes ?? ''} onChange={e => setEdit({ ...edit, notes: e.target.value })} /></label>
+          <label>Image prompt<textarea rows={3} value={edit.artPrompt ?? ''} onChange={e => setEdit({ ...edit, artPrompt: e.target.value })} /></label>
           <fieldset className="storypick"><legend>Stories</legend>
             {stories.map(s => <label key={s.id} className="check"><input type="checkbox" checked={edit.storyIds.includes(s.id)} onChange={e => setEdit({ ...edit, storyIds: e.target.checked ? [...edit.storyIds, s.id] : edit.storyIds.filter(x => x !== s.id) })} /> {s.title}</label>)}
           </fieldset>
@@ -404,17 +414,27 @@ export function CharactersPage({ storyId, embedded }: { storyId?: string; embedd
         </div>
       )}
       {list === null ? <p className="muted">Loading…</p> : !shown.length ? <p className="muted">No characters yet. Add them here, or ask the Story Assistant to suggest them from a story.</p> : (
-        <div className="cards">
-          {shown.map(c => (
-            <article key={c.id} className={`card char ${clash.some(x => x.a.id === c.id || x.b.id === c.id) ? 'warn' : ''}`}>
-              <h3>{c.name}</h3>
-              {c.role && <p className="small">{c.role}</p>}
-              {c.look && <p className="muted small">Look: {c.look}</p>}
-              {c.traits && <p className="muted small">Nature: {c.traits}</p>}
-              <p className="tiny muted">{c.storyIds.map(title).join(', ') || 'No story yet'}</p>
-              <div className="row tight"><button className="btn sm" onClick={() => setEdit({ ...c })}>Edit</button><button className="btn ghost sm" onClick={() => setArt(c)}>🖼 Images</button></div>
-            </article>
-          ))}
+        <div className="chargroups">
+          {groups.map(([sid, cs]) => (
+            <section key={sid} className="chargroup">
+              {!only && <h2 className="sectionh">{sid ? <a href={`#/s/${encodeURIComponent(sid)}`} lang={isTamil(title(sid)) ? 'ta' : undefined}>{title(sid)}</a> : 'No story yet'} <span className="muted small">{cs.length}</span></h2>}
+              <div className="cards">
+                {cs.map(c => { const pic = pics.find(i => i.characterId === c.id); return (
+                  <article key={c.id} className={`card char ${clash.some(x => x.a.id === c.id || x.b.id === c.id) ? 'warn' : ''}`}>
+                    <div className="char-top">
+                      <button className="char-pic" title={pic ? 'Images' : 'Add an image'} onClick={() => setArt(c)}>{pic ? <img src={pic.data} alt={c.name} /> : <span aria-hidden>{[...c.name][0]}</span>}</button>
+                      <div><h3 lang={isTamil(c.name) ? 'ta' : undefined}>{c.name}</h3>{c.otherNames && <p className="tiny muted" lang={isTamil(c.otherNames) ? 'ta' : undefined}>Also {c.otherNames}</p>}{c.role && <p className="small">{c.role}</p>}</div>
+                    </div>
+                    {c.look && <p className="small"><b>Look:</b> {c.look}</p>}
+                    {c.traits && <p className="small"><b>Nature:</b> {c.traits}</p>}
+                    {c.voice && <p className="small"><b>Voice:</b> {c.voice}</p>}
+                    {c.notes && <p className="small muted" lang={isTamil(c.notes) ? 'ta' : undefined}>{c.notes}</p>}
+                    {c.artPrompt && <details className="small"><summary>Image prompt</summary><p className="pre tiny">{c.artPrompt}</p><button className="link tiny" onClick={() => navigator.clipboard.writeText(c.artPrompt!).catch(() => {})}>Copy prompt</button></details>}
+                    {c.storyIds.length > 1 && <p className="tiny muted">Also in {c.storyIds.filter(x => x !== sid).map(title).join(', ')}</p>}
+                    <div className="row tight"><button className="btn sm" onClick={() => setEdit({ ...c })}>Edit</button><button className="btn ghost sm" onClick={() => setArt(c)}>🖼 {pic ? 'Images' : 'Image and prompt'}</button></div>
+                  </article>) })}
+              </div>
+            </section>))}
         </div>
       )}
       {art && <ArtPanel target={{ kind: 'character', character: art }} onClose={() => { setArt(null); load() }} />}

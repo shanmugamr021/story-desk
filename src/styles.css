@@ -705,3 +705,13 @@ label.inl { display: inline-flex; align-items: center; gap: 6px; margin: 0; font
 .bubwrap .coach summary::-webkit-details-marker { display: none }
 .bubwrap .coach .craft { text-align: left; margin-top: 4px; padding: 6px 10px; border-radius: 8px; background: var(--panel2) }
 @media (max-width: 820px) { .bub, .bubwrap .coach { max-width: 94% } }
+
+/* Characters grouped by story */
+.chargroups { display: grid; gap: 18px }
+.chargroup .sectionh { display: flex; gap: 8px; align-items: baseline; margin: 6px 0 8px }
+.char-top { display: flex; gap: 10px; align-items: flex-start }
+.char-top h3 { margin: 0 }
+.char-pic { width: 64px; height: 80px; flex: 0 0 64px; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); background: var(--panel2); color: var(--muted); font-size: 1.6rem; display: grid; place-items: center; cursor: pointer; padding: 0 }
+.char-pic img { width: 100%; height: 100%; object-fit: cover }
+.card.char { display: grid; gap: 6px; align-content: start }
+.card.char p { margin: 0 }

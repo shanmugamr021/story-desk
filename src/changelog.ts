@@ -1,6 +1,11 @@
 // What changed in Story Desk, newest first. Add an entry with each release; the footer shows the top version.
 export interface Release { version: string; date: string; title: string; items: string[] }
 export const RELEASES: Release[] = [
+  { version: '1.24', date: '2026-12-20', title: 'All your characters', items: [
+    'The Characters page now holds 50 characters from your stories, grouped by story, each with role, look, nature, notes, other names and the image prompt where one exists.',
+    'Each card shows its picture once you add one, and the image prompt can be copied or edited.',
+    'Story Play heroines (and the heroes Claude names) go to Characters when you save a scene as a story, or with Save to Characters.',
+  ] },
   { version: '1.23', date: '2026-12-20', title: 'Story Play as a chat', items: [
     'Surprise me starts a scene in one press: Claude invents the place, the hero you play (with a name that fits the story), her, and her first words. You can still name the hero yourself.',
     'The scene is a chat: you write as him, she answers every time, and it goes on as long as you like.',
