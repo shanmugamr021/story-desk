@@ -16,6 +16,7 @@ import { listInbox } from './inbox'
 import { ClaudeImport } from './claude/Bridge'
 import { SyncButton } from './SyncButton'
 import { Menu } from './Menu'
+import { Drawer } from './Drawer'
 
 /** #/ is the library, #/s/<story> a story, #/s/<story>/<part> a part of it, #/s/<story>/<part>/<scene> a scene in a chapter. */
 function useRoute() {
@@ -82,9 +83,11 @@ function useNav() {
 
 function Shell({ user, children }: { user?: User; children: React.ReactNode }) {
   const on = useNav()
+  const [menu, setMenu] = useState(false)
   return (
     <>
       <header className="top">
+        {user && <button className="navburger" aria-label="Open the menu" aria-expanded={menu} onClick={() => setMenu(true)}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden><path d="M4 7h16M4 12h16M4 17h16" /></svg></button>}
         <a href="#/" className="brand"><span className="logo" aria-hidden>✒</span> Story Desk</a>
         {user && <TopNav on={on} />}
         <span className="topright">
@@ -97,6 +100,7 @@ function Shell({ user, children }: { user?: User; children: React.ReactNode }) {
           </Menu>}
         </span>
       </header>
+      {user && <Drawer open={menu} onClose={() => setMenu(false)} label="Menu"><NavDrawer on={on} user={user} /></Drawer>}
       <main><ClaudeImport />{children}</main>
       <footer className="foot"><span>Story Desk v{VERSION}</span><a href="#/whats-new">What's new</a></footer>
     </>
@@ -124,6 +128,27 @@ function LinkLost() {
       {state === 'show' && <input className="urlbox" readOnly value={translatorUrl} onFocus={e => e.currentTarget.select()} autoFocus aria-label="Translator address" />}
       <span className="muted tiny linkhint">{state ? 'Paste it in a new tab (Ctrl+T) and press "Open Story Desk linked to Claude". It opens a new linked Story Desk tab; save here, then close this one.' : 'This tab can\'t be relinked'}</span>
     </span>
+  )
+}
+
+/** The phone menu: every page, Sync, the theme and your account, in a drawer from the left. */
+function NavDrawer({ on, user }: { on: string; user: User }) {
+  const n = useInboxCount()
+  const [t, setT] = useState(() => document.documentElement.dataset.theme || 'quest')
+  const pick = (id: string) => { document.documentElement.dataset.theme = id; try { localStorage.setItem('sd-theme-v2', id) } catch { /* private mode */ } setT(id) }
+  return (
+    <>
+      <div className="drawer-head"><span className="brand"><span className="logo" aria-hidden>✒</span> Story Desk</span></div>
+      <nav className="drawer-nav" aria-label="Pages">
+        {[...NAV, ['#/inbox', 'Inbox'] as [string, string]].map(([href, label]) => <a key={href} href={href} className={on === href ? 'on' : ''} aria-current={on === href ? 'page' : undefined}>{label}{href === '#/inbox' && n > 0 ? <span className="count">{n}</span> : null}</a>)}
+        {!openedByTranslator() && import.meta.env.MODE !== 'claude' && <a href={translatorUrl} target="_blank" rel="noopener">Claude translator ↗</a>}
+      </nav>
+      <span className="eyebrow drawer-sect">Sync</span>
+      <div className="drawer-row"><SyncButton /></div>
+      <span className="eyebrow drawer-sect">Theme</span>
+      <div className="drawer-themes">{THEMES.map(x => <button key={x.id} className={t === x.id ? 'on' : ''} aria-pressed={t === x.id} onClick={() => pick(x.id)}><span className="swatch" style={{ ['--a' as string]: x.a, ['--b' as string]: x.b }} />{x.name}</button>)}</div>
+      {import.meta.env.MODE !== 'claude' && <div className="drawer-foot"><span className="muted small">{user.displayName ?? user.email}</span><button className="btn sm" onClick={() => signOutNow()}>Sign out</button></div>}
+    </>
   )
 }
 

@@ -14,6 +14,7 @@ import { msg } from './Library'
 import { emptyScene, textToScenes } from './scenes'
 import { diff, download, exportText, exportWord, fmtDate, fmtTime, isTamil, ONE, safeName } from './util'
 import { Menu } from './Menu'
+import { useDrawerClose } from './Drawer'
 
 type Tab = 'read' | 'write' | 'versions'
 const enc = encodeURIComponent
@@ -73,6 +74,9 @@ const guard = (e: { preventDefault: () => void }) => { if (!leaveOk()) e.prevent
 function PartList({ story, parts, cur, special, sceneId, onChange }: { story: Story; parts: Part[]; cur?: Part; special?: string; sceneId?: string; onChange: () => void }) {
   const [busy, setBusy] = useState(false)
   const [open, setOpen] = useState(false)
+  const body = useRef<HTMLDivElement>(null)
+  const phone = useMemo(() => matchMedia('(max-width: 820px)'), [])
+  useDrawerClose(open && phone.matches, () => setOpen(false), body)
   const [otherOpen, setOtherOpen] = useState(false)
   const [arch, setArch] = useState(!!cur?.archived)
   const chapters = parts.filter(p => !p.archived && p.kind === 'chapter')
@@ -108,9 +112,10 @@ function PartList({ story, parts, cur, special, sceneId, onChange }: { story: St
     </div>
   )
   return (
-    <aside className={`parts ${open ? 'open' : ''}`}>
-      <button className="parts-toggle btn" onClick={() => setOpen(!open)} aria-expanded={open}>{cur ? cur.title : 'Chapters'} · {chapters.length}</button>
-      <div className="parts-body">
+    <aside className={`parts ${open ? 'open' : ''}`} onMouseDown={e => { if (open && e.target === e.currentTarget) setOpen(false) }}>
+      <button className="parts-toggle btn" onClick={() => setOpen(!open)} aria-expanded={open}><span aria-hidden>☰</span> <span className="pt-label">{cur ? cur.title : special ? 'Story menu' : 'Overview'}</span> <span className="muted">· {chapters.length} chapters</span></button>
+      <div className="parts-body" ref={body}>
+        <div className="drawer-head parts-head"><strong lang={isTamil(story.title) ? 'ta' : undefined}>{story.title}</strong><button className="icon" onClick={() => setOpen(false)} aria-label="Close the story menu">✕</button></div>
         <a className={`part-link ${!cur && !special ? 'on' : ''}`} href={link(story.id)} onClick={e => { guard(e); setOpen(false) }}>Overview</a>
         <a className={`part-link ${special === '_plan' ? 'on' : ''}`} href={link(story.id, '_plan')} onClick={e => { guard(e); setOpen(false) }}>Story plan</a>
         <a className={`part-link ${special === '_issues' ? 'on' : ''}`} href={link(story.id, '_issues')} onClick={e => { guard(e); setOpen(false) }}>Issues and to-do</a>
