@@ -268,10 +268,12 @@ function Cell({ value, lang, onChange, onEnter }: { value: string; lang: 'en' | 
 
 /** A picture set into the page like a book illustration. */
 function Illustration({ img, more = 0, small, onOpen }: { img: Img; more?: number; small?: boolean; onOpen: () => void }) {
+  // A file name like "Gemini_Generated_Image_x1y2" or "IMG_2041" is not a caption.
+  const cap = /^(gemini[_ ]generated|img[_-]?\d|image[_ -]?\d|photo[_ -]?\d|pxl_|dsc|screenshot|chatgpt image)/i.test(img.title) || /[_-][0-9a-z]{8,}$/i.test(img.title) ? '' : img.title
   return (
     <figure className={`illus ${small ? 'small' : ''}`}>
       <button className="illus-img" onClick={onOpen} title={small ? 'Open the images for this scene' : 'See it larger'}><img src={img.data} alt={img.title} loading="lazy" /></button>
-      {(img.title || more > 0) && <figcaption>{img.title}{more > 0 ? ` · ${more} more in 🖼` : ''}</figcaption>}
+      {(cap || more > 0) && <figcaption>{cap}{cap && more > 0 ? ' · ' : ''}{more > 0 ? `${more} more in 🖼` : ''}</figcaption>}
     </figure>
   )
 }
