@@ -838,3 +838,10 @@ a.proj-title:hover { text-decoration: underline }
 [data-theme="quest"] .card.contest h3 { font-family: var(--sans); font-weight: 700 }
 .qlist { grid-template-columns: minmax(0, 1fr) }
 [data-theme="quest"] .top .btn.ghost { border-color: var(--line); background: #fff }
+.brand, .toplink, .who { white-space: nowrap }
+.toplinks { overflow-x: auto; scrollbar-width: none; flex-shrink: 1 }
+.toplinks::-webkit-scrollbar { display: none }
+[data-theme="quest"] .seg { border-radius: 999px; padding: 3px }
+[data-theme="quest"] .seg button { border-radius: 999px }
+[data-theme="quest"] .seg button.on, [data-theme="quest"] .seg button[aria-pressed=true] { background: var(--amber); color: #17140f; box-shadow: none }
+[data-theme="quest"] .toplink .count { background: #17140f }
