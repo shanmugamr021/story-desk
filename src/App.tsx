@@ -5,6 +5,7 @@ import { configured, translatorUrl } from './config'
 import { signIn, signOutNow, watchUser } from './data'
 import { Library } from './Library'
 import { StoryPage } from './StoryPage'
+import { CharactersPage } from './Extras'
 import { claudeLinked, onLinkChange, openedByTranslator } from './claudeLink'
 
 /** #/ is the library, #/s/<story> a story, #/s/<story>/<part> a part of it, #/s/<story>/<part>/<scene> a scene in a chapter. */
@@ -13,7 +14,8 @@ function useRoute() {
   useEffect(() => { const f = () => setH(location.hash); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])
   const m = h.match(/^#\/s\/([^/]+)(?:\/([^/]+))?(?:\/([^/]+))?/)
   const d = (x?: string) => x ? decodeURIComponent(x) : undefined
-  return m ? { story: d(m[1]), part: d(m[2]), scene: d(m[3]) } : { story: undefined, part: undefined, scene: undefined }
+  const c = h.match(/^#\/characters(?:\/([^/]+))?/)
+  return m ? { story: d(m[1]), part: d(m[2]), scene: d(m[3]), chars: false } : { story: d(c?.[1]), part: undefined, scene: undefined, chars: !!c }
 }
 export const go = (story?: string, part?: string) => { location.hash = story ? `#/s/${encodeURIComponent(story)}${part ? '/' + encodeURIComponent(part) : ''}` : '#/' }
 
@@ -36,7 +38,7 @@ export function App() {
   )
   return (
     <Shell user={user}>
-      {r.story ? <StoryPage id={r.story} partId={r.part} sceneId={r.scene} /> : <Library />}
+      {r.chars ? <CharactersPage key={r.story ?? ''} storyId={r.story} /> : r.story ? <StoryPage id={r.story} partId={r.part} sceneId={r.scene} /> : <Library />}
     </Shell>
   )
 }
@@ -46,6 +48,7 @@ function Shell({ user, children }: { user?: User; children: React.ReactNode }) {
     <>
       <header className="top">
         <a href="#/" className="brand"><span className="logo" aria-hidden>✒</span> Story Desk</a>
+        {user && <a href="#/characters" className="toplink">Characters</a>}
         <ClaudeBadge />
         {user && <span className="who">{user.displayName ?? user.email}<button className="btn ghost sm" onClick={() => signOutNow()}>Sign out</button></span>}
       </header>

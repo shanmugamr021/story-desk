@@ -1,0 +1,137 @@
+// Pre-production data kept beside the manuscript: each story's plan, its chat with Claude and its issues,
+// plus characters and images, which are shared across all stories so every character stays unique.
+import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, limit, orderBy, query, setDoc, where } from 'firebase/firestore'
+import { getDb as db } from './data'
+
+const D = () => { if (!db()) throw new Error('Firebase is not set up yet.'); return db()! }
+const clean = <T extends object>(o: T) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T
+
+// The story plan: premise, characters, themes and the chapter outline, written together with Claude.
+export interface Plan { text: string; updatedAt: number; prevText?: string }
+export async function getPlan(sid: string): Promise<Plan> {
+  const d = await getDoc(doc(D(), 'stories', sid, 'meta', 'plan'))
+  return d.exists() ? d.data() as Plan : { text: '', updatedAt: 0 }
+}
+/** Saves the plan, keeping the text it had before so one step back is always possible. */
+export async function savePlan(sid: string, text: string, prev?: string) {
+  await setDoc(doc(D(), 'stories', sid, 'meta', 'plan'), clean({ text, prevText: prev, updatedAt: Date.now() }))
+}
+
+// Chat with the Story Assistant. Proposals are changes Claude suggests; nothing happens until Apply.
+export type Proposal =
+  | { type: 'add_chapter'; title: string; summary?: string; after_chapter_id?: string }
+  | { type: 'outline_to_chapters'; chapters: { title: string; summary?: string }[] }
+  | { type: 'rename_chapter'; chapter_id: string; title: string }
+  | { type: 'move_chapter'; chapter_id: string; position: number }
+  | { type: 'rewrite_chapter'; chapter_id: string; text: string; why?: string }
+  | { type: 'add_scene'; chapter_id: string; title: string; text: string }
+  | { type: 'archive_chapter'; chapter_id: string }
+  | { type: 'set_plan'; text: string }
+  | { type: 'add_issue'; title: string; detail?: string; kind?: string; chapter_id?: string }
+  | { type: 'add_character'; name: string; role?: string; look?: string; traits?: string }
+  | { type: 'update_character'; character_id: string; name?: string; role?: string; look?: string; traits?: string }
+export interface ChatMsg { id: string; role: 'user' | 'assistant'; text: string; at: number; mode?: string; proposals?: Proposal[]; done?: Record<string, 'applied' | 'skipped'> }
+const chat = (sid: string) => collection(D(), 'stories', sid, 'chat')
+export async function listChat(sid: string): Promise<ChatMsg[]> {
+  const s = await getDocs(query(chat(sid), orderBy('at', 'desc'), limit(80)))
+  return s.docs.map(d => ({ ...(d.data() as Omit<ChatMsg, 'id'>), id: d.id })).reverse()
+}
+export async function addChat(sid: string, m: Omit<ChatMsg, 'id'>): Promise<ChatMsg> {
+  const r = await addDoc(chat(sid), clean(m)); return { ...m, id: r.id }
+}
+export async function markProposal(sid: string, mid: string, i: number, state: 'applied' | 'skipped') {
+  await setDoc(doc(chat(sid), mid), { done: { [i]: state } }, { merge: true })
+}
+export async function clearChat(sid: string) { for (const d of (await getDocs(chat(sid))).docs) await deleteDoc(d.ref) }
+
+// Issues: things to fix, tied to a chapter, open until marked fixed.
+export const ISSUE_KINDS = ['plot', 'continuity', 'character', 'pacing', 'language', 'research', 'other']
+export interface Issue { id: string; title: string; detail?: string; kind: string; chapterId?: string; status: 'open' | 'fixed'; at: number; fixedAt?: number }
+const issues = (sid: string) => collection(D(), 'stories', sid, 'issues')
+export async function listIssues(sid: string): Promise<Issue[]> {
+  const s = await getDocs(issues(sid))
+  return s.docs.map(d => ({ ...(d.data() as Omit<Issue, 'id'>), id: d.id })).sort((a, b) => (a.status === b.status ? b.at - a.at : a.status === 'open' ? -1 : 1))
+}
+export async function saveIssue(sid: string, i: Omit<Issue, 'id'> & { id?: string }) {
+  if (i.id) await setDoc(doc(issues(sid), i.id), clean({ ...i, id: undefined }))
+  else await addDoc(issues(sid), clean(i))
+}
+export async function deleteIssue(sid: string, id: string) { await deleteDoc(doc(issues(sid), id)) }
+
+// Characters live across all stories, so a clash of name, look or traits shows up wherever it is.
+export interface Character { id: string; name: string; otherNames?: string; storyIds: string[]; role?: string; look?: string; traits?: string; voice?: string; notes?: string; artPrompt?: string; updatedAt: number }
+const chars = () => collection(D(), 'characters')
+export async function listCharacters(): Promise<Character[]> {
+  const s = await getDocs(chars())
+  return s.docs.map(d => ({ ...(d.data() as Omit<Character, 'id'>), id: d.id })).sort((a, b) => a.name.localeCompare(b.name))
+}
+export async function saveCharacter(c: Omit<Character, 'id' | 'updatedAt'> & { id?: string }): Promise<string> {
+  const data = clean({ ...c, id: undefined, updatedAt: Date.now() })
+  if (c.id) { await setDoc(doc(chars(), c.id), data); return c.id }
+  return (await addDoc(chars(), data)).id
+}
+export async function deleteCharacter(id: string) { await deleteDoc(doc(chars(), id)) }
+
+const norm = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N} ]/gu, ' ').replace(/\s+/g, ' ').trim()
+const tokens = (s?: string) => new Set(norm(s ?? '').split(' ').filter(w => w.length > 3))
+const overlap = (a?: string, b?: string) => { const x = tokens(a), y = tokens(b); if (!x.size || !y.size) return 0; let n = 0; x.forEach(w => { if (y.has(w)) n++ }); return n / Math.min(x.size, y.size) }
+/** Characters that are too alike: same or near-same name, or a look or traits that mostly repeat another's. */
+export function clashes(list: Character[]): { a: Character; b: Character; why: string }[] {
+  const out: { a: Character; b: Character; why: string }[] = []
+  for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+    const a = list[i], b = list[j], na = norm(a.name), nb = norm(b.name)
+    const names = [na, ...(a.otherNames ?? '').split(',').map(norm)].filter(Boolean), names2 = [nb, ...(b.otherNames ?? '').split(',').map(norm)].filter(Boolean)
+    const sameName = names.some(x => names2.includes(x)) || na.split(' ')[0] === nb.split(' ')[0]
+    if (sameName) out.push({ a, b, why: 'Same or very close name' })
+    else if (overlap(a.look, b.look) >= 0.6) out.push({ a, b, why: 'Their looks are described almost the same way' })
+    else if (overlap(a.traits, b.traits) >= 0.6) out.push({ a, b, why: 'Their traits are almost the same' })
+  }
+  return out
+}
+
+// Images: your own uploads (made smaller to fit), line drawings Claude draws, and prompts for a photo tool.
+export interface Img { id: string; title: string; kind: 'upload' | 'line'; data: string; storyId?: string; chapterId?: string; sceneId?: string; characterId?: string; at: number }
+const imgs = () => collection(D(), 'images')
+export async function listImages(f: { storyId?: string; sceneId?: string; characterId?: string } = {}): Promise<Img[]> {
+  const s = await getDocs(f.storyId ? query(imgs(), where('storyId', '==', f.storyId)) : f.characterId ? query(imgs(), where('characterId', '==', f.characterId)) : imgs())
+  return s.docs.map(d => ({ ...(d.data() as Omit<Img, 'id'>), id: d.id }))
+    .filter(i => (!f.sceneId || i.sceneId === f.sceneId) && (!f.characterId || i.characterId === f.characterId)).sort((a, b) => b.at - a.at)
+}
+export async function addImage(i: Omit<Img, 'id'>) { return (await addDoc(imgs(), clean(i))).id }
+export async function deleteImage(id: string) { await deleteDoc(doc(imgs(), id)) }
+
+/** Shrinks a picked photo to at most 1400 px a side as a JPEG, small enough to keep in the database. */
+export async function shrinkImage(f: File): Promise<string> {
+  const bmp = await createImageBitmap(f)
+  for (const [side, q] of [[1400, 0.82], [1100, 0.75], [800, 0.7]] as const) {
+    const k = Math.min(1, side / Math.max(bmp.width, bmp.height))
+    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k)
+    c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height)
+    const url = c.toDataURL('image/jpeg', q)
+    if (url.length < 700_000) return url
+  }
+  throw new Error('That picture is too large even after shrinking. Try a smaller one.')
+}
+/** Keeps only a plain SVG drawing: no scripts, links, styles or outside images. */
+export function safeSvg(s: string): string | null {
+  const m = s.match(/<svg[\s\S]*<\/svg>/i); if (!m) return null
+  const d = new DOMParser().parseFromString(m[0], 'image/svg+xml')
+  const svg = d.documentElement; if (svg.nodeName.toLowerCase() !== 'svg' || d.querySelector('parsererror')) return null
+  const ok = new Set(['svg', 'g', 'path', 'line', 'polyline', 'polygon', 'circle', 'ellipse', 'rect', 'text', 'tspan', 'title', 'desc', 'defs'])
+  for (const el of [...svg.querySelectorAll('*')]) {
+    if (!ok.has(el.nodeName.toLowerCase())) { el.remove(); continue }
+    for (const a of [...el.attributes]) if (/^on|href|style/i.test(a.name)) el.removeAttribute(a.name)
+  }
+  for (const a of [...svg.attributes]) if (/^on|href|style/i.test(a.name)) svg.removeAttribute(a.name)
+  if (!svg.getAttribute('xmlns')) svg.setAttribute('xmlns', 'http://www.w3.org/2000/svg')
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(svg))
+}
+
+// Image prompts for scenes, kept beside the story (never inside its text), ready for an image tool later.
+export async function getArt(sid: string, key: string): Promise<string> {
+  const d = await getDoc(doc(D(), 'stories', sid, 'art', key)); return d.exists() ? String(d.data().prompt ?? '') : ''
+}
+export async function saveArt(sid: string, key: string, prompt: string) { await setDoc(doc(D(), 'stories', sid, 'art', key), { prompt, updatedAt: Date.now() }) }
+
+/** The house style for illustration prompts: classic Tamil serial art. */
+export const ART_STYLE = 'Black-and-white ink illustration in the style of classic Tamil magazine serial art (1950s to 1970s): confident brush and pen line work, fine cross-hatching and halftone dot shading, expressive faces with large eyes, detailed traditional South Indian dress and jewellery, period architecture in the background, printed-page look, no colour, no text in the image.'

@@ -24,7 +24,7 @@ export interface Story {
   order: number; folder?: string; words?: number; parts?: number; see?: string; updatedAt: number; importedAt?: number
 }
 /** A chapter holds scenes (English and Tamil rows); other parts (drafts, notes, chats) hold plain text. Archived parts are kept out of the way. */
-export interface Part { id: string; title: string; kind: PartKind; order: number; text: string; scenes?: Scene[]; archived?: boolean; words: number; updatedAt: number }
+export interface Part { id: string; title: string; kind: PartKind; order: number; text: string; scenes?: Scene[]; archived?: boolean; summary?: string; words: number; updatedAt: number }
 export interface Version { id: string; title: string; text: string; scenes?: Scene[]; words: number; savedAt: number }
 /** Words in a part: its scenes when it has them, else its text. */
 export const partWords = (p: Pick<Part, 'text' | 'scenes'>) => p.scenes?.length ? scenesWords(p.scenes) : words(p.text)
@@ -42,6 +42,7 @@ export const app = configured ? initializeApp(firebaseConfig) : null
 export const auth = app ? getAuth(app) : null
 if (app) db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) })
 const D = () => { if (!db) throw new Error('Firebase is not set up yet.'); return db }
+export const getDb = () => db
 
 export const watchUser = (cb: (u: User | null) => void) => auth ? onAuthStateChanged(auth, cb) : (cb(null), () => {})
 export const signIn = () => signInWithPopup(auth!, new GoogleAuthProvider())
@@ -94,8 +95,8 @@ export async function savePart(sid: string, p: Part, prev?: Part) {
   await b.commit()
   await totals(sid)
 }
-export async function addPart(sid: string, title: string, kind: PartKind, order: number, scenes?: Scene[]): Promise<Part> {
-  const p: Part = clean({ id: newId(), title, kind, order, text: '', scenes, words: 0, updatedAt: Date.now() })
+export async function addPart(sid: string, title: string, kind: PartKind, order: number, scenes?: Scene[], summary?: string): Promise<Part> {
+  const p: Part = clean({ id: newId(), title, kind, order, text: '', scenes, summary, words: 0, updatedAt: Date.now() })
   await setDoc(doc(parts(sid), p.id), omit(p, 'id')); await totals(sid)
   return p
 }

@@ -7,6 +7,8 @@ import { listVersions, partText, savePart, setArchived, type Part, type Story, t
 import { msg } from './Library'
 import { emptyRow, emptyScene, isTamilPara, rid, ROW_TYPES, rowWords, sceneWords, scenesText, scenesWords, textToScenes, unwrap, type Row, type RowType, type Scene } from './scenes'
 import { translatorUrl } from './config'
+import { ArtPanel } from './Art'
+import { listCharacters } from './studio'
 import { claudeLinked, openedByTranslator, translateViaClaude } from './claudeLink'
 import { diff, download, fmtTime, safeName } from './util'
 
@@ -33,6 +35,9 @@ export function ChapterView({ story, part, sceneId, onSaved }: { story: Story; p
   const fold = (id: string) => setFolded(f => { const n = new Set(f); if (n.has(id)) n.delete(id); else n.add(id); return n })
   const [noteOff, setNoteOff] = useState(false)
   const [focus, setFocus] = useState(false)
+  const [art, setArt] = useState<Scene | null>(null)
+  const [cast, setCast] = useState('')
+  useEffect(() => { if (art && !cast) listCharacters().then(l => setCast(l.filter(c => c.storyIds.includes(story.id)).map(c => `${c.name}${c.look ? ': ' + c.look : ''}`).join('; ') || ' '), () => {}) }, [art, cast, story.id])
   useEffect(() => { document.body.classList.toggle('sd-focus', focus); return () => document.body.classList.remove('sd-focus') }, [focus])
   const [saving, setSaving] = useState(false)
   const [err, setErr] = useState('')
@@ -158,6 +163,7 @@ export function ChapterView({ story, part, sceneId, onSaved }: { story: Story; p
                 <input className="stitle" value={s.title} onChange={e => setScene(s.id, x => ({ ...x, title: e.target.value }))} aria-label="Scene title" lang={isTamilPara(s.title) ? 'ta' : undefined} />
                 <span className="muted small">{sceneWords(s).toLocaleString()} words</span>
                 <span className="scene-tools">
+                <button className="icon" title="Images and illustration prompt for this scene" onClick={() => setArt(s)}>🖼</button>
                 <button className="tool wide" title="Translate every paragraph that has only one language, with Claude" onClick={() => trMissing(s)}>EN ⇄ த Translate</button>
                 <button className="icon" title="Move scene up" onClick={() => moveScene(s.id, -1)} disabled={si === 0}>↑</button>
                 <button className="icon" title="Move scene down" onClick={() => moveScene(s.id, 1)} disabled={si === scenes.length - 1}>↓</button>
@@ -211,6 +217,8 @@ export function ChapterView({ story, part, sceneId, onSaved }: { story: Story; p
           <p className="muted small">Enter adds a new paragraph below; Shift+Enter makes a line break inside one. Ctrl+S saves. Each save keeps the old chapter under Versions.</p>
         </div>
       )}
+
+      {art && <ArtPanel target={{ kind: 'scene', storyId: story.id, chapterId: part.id, sceneId: art.id, title: art.title, text: scenesText([art], 'en'), cast: cast.trim() }} onClose={() => setArt(null)} />}
 
       {tab === 'read' && (
         <article className={`reader ${lang === 'ta' ? 'ta' : ''}`}>

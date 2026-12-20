@@ -224,6 +224,23 @@ addEventListener('message', e => {
   const reply = msg => { try { e.source.postMessage(msg, SD) } catch {} }
   if (d.format === 'story-desk-hello') { reply({ format: 'claude-translator-ready', ok: !!sample }); return }
   if (d.format === 'story-desk-ack') { acked = true; clearTimeout(waitT); linkState.textContent = 'Linked. Use the Story Desk tab this page opened, and keep this tab open.'; return }
+  if (d.format === 'story-desk-ask' && typeof d.prompt === 'string') {
+    queue = queue.then(async () => {
+      if (!sample) { reply({ format: 'story-desk-answer', requestId: d.requestId, error: 'Claude is not available on the translator page.' }); return }
+      setStatus('Story Desk asked the Story Assistant… (the first time, allow Claude when asked)')
+      const opts = { modelTier: d.careful || $('careful').checked ? 'complex' : 'default', cache: false }
+      try {
+        const prompt = d.prompt.slice(0, 240000)
+        if (d.json) reply({ format: 'story-desk-answer', requestId: d.requestId, value: await sample.json(prompt, opts) })
+        else reply({ format: 'story-desk-answer', requestId: d.requestId, text: (await sample(prompt, opts)).text })
+        setStatus('Sent the Story Assistant answer back to Story Desk.')
+      } catch (err) {
+        reply({ format: 'story-desk-answer', requestId: d.requestId, error: errText(err) })
+        setStatus(errText(err), true)
+      }
+    })
+    return
+  }
   if (d.format !== 'story-desk-translate' || !Array.isArray(d.rows)) return
   const rows = d.rows.filter(r => r && r.id && String(r.text || '').trim()).slice(0, 400)
   queue = queue.then(async () => {

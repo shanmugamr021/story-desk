@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { go } from './App'
 import { ChapterView, dirtyRef, leaveOk, scenesOf } from './Chapter'
+import { StoryAssistant } from './Assistant'
+import { IssuesView, PlanView } from './Extras'
 import {
   addPart, deletePart, deleteStory, getStory, KINDS, listParts, listVersions, PART_KINDS, partText, reorder, savePart, saveStory, setArchived, STATUSES, words,
   type Kind, type Part, type Story, type Version,
@@ -26,24 +28,29 @@ export function StoryPage({ id, partId, sceneId }: { id: string; partId?: string
   }, [id])
   useEffect(() => { setStory(undefined); load() }, [load])
   const [hideList, setHideList] = useState(() => { try { return !!localStorage.getItem('sd-hide-list') } catch { return false } })
+  const [ai, setAi] = useState(() => { try { return !!localStorage.getItem('sd-ai-open') } catch { return false } })
+  const toggleAi = (v: boolean) => { setAi(v); try { localStorage.setItem('sd-ai-open', v ? '1' : '') } catch { /* private mode */ } }
 
   if (err) return <div className="wrap"><p className="error">{err}</p><a href="#/">Back to the library</a></div>
   if (story === undefined) return <div className="wrap"><p className="muted">Opening…</p></div>
   if (!story) return <div className="wrap"><p>This story isn't in your library.</p><a href="#/">Back to the library</a></div>
   const cur = parts.find(p => p.id === partId)
+  const special = partId === '_plan' || partId === '_issues' ? partId : undefined
   return (
     <div className="story-page">
       <nav className="crumbs">
-        <button className="link listtoggle" onClick={() => { const v = !hideList; setHideList(v); try { localStorage.setItem('sd-hide-list', v ? '1' : '') } catch { /* private mode */ } }}>{hideList ? '☰ Show chapters' : '⟨ Hide chapters'}</button><a href="#/">My stories</a> <span>›</span> <a href={link(id)} lang={isTamil(story.title) ? 'ta' : undefined}>{story.title}</a>{cur && <> <span>›</span> <span>{cur.title}</span></>}</nav>
-      <div className={`split ${hideList ? 'nolist' : ''}`}>
-        <PartList story={story} parts={parts} cur={cur} sceneId={sceneId} onChange={load} />
+        <button className="link listtoggle" onClick={() => { const v = !hideList; setHideList(v); try { localStorage.setItem('sd-hide-list', v ? '1' : '') } catch { /* private mode */ } }}>{hideList ? '☰ Show chapters' : '⟨ Hide chapters'}</button><a href="#/">My stories</a> <span>›</span> <a href={link(id)} lang={isTamil(story.title) ? 'ta' : undefined}>{story.title}</a>{cur && <> <span>›</span> <span>{cur.title}</span></>}{special && <> <span>›</span> <span>{special === '_plan' ? 'Story plan' : 'Issues'}</span></>}
+        <span className="grow" /><button className={`btn sm aibtn ${ai ? 'on' : ''}`} onClick={() => toggleAi(!ai)}>✦ Story Assistant</button></nav>
+      <div className={`split ${hideList ? 'nolist' : ''} ${ai ? 'withai' : ''}`}>
+        <PartList story={story} parts={parts} cur={cur} special={special} sceneId={sceneId} onChange={load} />
         <section className="pane">
-          {cur
+          {special === '_plan' ? <PlanView story={story} /> : special === '_issues' ? <IssuesView story={story} parts={parts} /> : cur
             ? cur.kind === 'chapter'
               ? <ChapterView key={cur.id + ':' + cur.updatedAt} story={story} part={cur} sceneId={sceneId} onSaved={load} />
               : <PartView key={cur.id} story={story} part={cur} onSaved={load} />
             : <Overview story={story} parts={parts} details={details} setDetails={setDetails} onSaved={load} />}
         </section>
+        {ai && <StoryAssistant story={story} parts={parts} cur={cur} onChanged={load} onClose={() => toggleAi(false)} />}
       </div>
     </div>
   )
@@ -52,7 +59,7 @@ export function StoryPage({ id, partId, sceneId }: { id: string; partId?: string
 addEventListener('beforeunload', e => { if (dirtyRef.current) e.preventDefault() })
 const guard = (e: { preventDefault: () => void }) => { if (!leaveOk()) e.preventDefault(); else dirtyRef.current = false }
 
-function PartList({ story, parts, cur, sceneId, onChange }: { story: Story; parts: Part[]; cur?: Part; sceneId?: string; onChange: () => void }) {
+function PartList({ story, parts, cur, special, sceneId, onChange }: { story: Story; parts: Part[]; cur?: Part; special?: string; sceneId?: string; onChange: () => void }) {
   const [busy, setBusy] = useState(false)
   const [open, setOpen] = useState(false)
   const [arch, setArch] = useState(!!cur?.archived)
@@ -92,7 +99,10 @@ function PartList({ story, parts, cur, sceneId, onChange }: { story: Story; part
     <aside className={`parts ${open ? 'open' : ''}`}>
       <button className="parts-toggle btn" onClick={() => setOpen(!open)} aria-expanded={open}>{cur ? cur.title : 'Chapters'} · {chapters.length}</button>
       <div className="parts-body">
-        <a className={`part-link ${!cur ? 'on' : ''}`} href={link(story.id)} onClick={e => { guard(e); setOpen(false) }}>Overview</a>
+        <a className={`part-link ${!cur && !special ? 'on' : ''}`} href={link(story.id)} onClick={e => { guard(e); setOpen(false) }}>Overview</a>
+        <a className={`part-link ${special === '_plan' ? 'on' : ''}`} href={link(story.id, '_plan')} onClick={e => { guard(e); setOpen(false) }}>Story plan</a>
+        <a className={`part-link ${special === '_issues' ? 'on' : ''}`} href={link(story.id, '_issues')} onClick={e => { guard(e); setOpen(false) }}>Issues</a>
+        <a className="part-link" href={`#/characters/${enc(story.id)}`} onClick={e => { guard(e); setOpen(false) }}>Characters</a>
         <div className="group">
           <h4>Manuscript <span>{chapters.length}</span></h4>
           {chapters.map(item)}

@@ -4,7 +4,7 @@
 // Without that link, Story Desk falls back to copy and paste.
 
 type Row = { id: string; en?: string; ta?: string }
-type Waiter = { resolve: (rows: Row[]) => void; reject: (e: Error) => void; onProgress?: (done: number, total: number) => void }
+type Waiter = { resolve: (rows: Row[]) => void; reject: (e: Error) => void; onProgress?: (done: number, total: number) => void; ask?: (v: { text?: string; value?: unknown }) => void }
 
 /** The Claude translator page's own frame origin (it carries the page's fixed id), so no other page can pose as it. */
 const TRANSLATOR_ORIGIN = 'https://090cdf8e-01f4-4cf1-9817-988f974b2bf0.frame.claudeusercontent.com'
@@ -30,6 +30,12 @@ addEventListener('message', e => {
   const w = typeof d.requestId === 'string' ? waiters.get(d.requestId) : undefined
   if (!w) return
   if (d.format === 'story-desk-progress') w.onProgress?.(Number(d.done) || 0, Number(d.total) || 0)
+  if (d.format === 'story-desk-answer') {
+    waiters.delete(d.requestId)
+    if (d.error) w.reject(new Error(String(d.error)))
+    else w.ask?.({ text: typeof d.text === 'string' ? d.text : undefined, value: d.value })
+    return
+  }
   if (d.format === 'story-desk-translated') {
     waiters.delete(d.requestId)
     if (d.error) w.reject(new Error(String(d.error)))
@@ -50,5 +56,15 @@ export function translateViaClaude(payload: object, onProgress?: (done: number, 
   return new Promise((resolve, reject) => {
     waiters.set(requestId, { resolve, reject, onProgress })
     link!.win.postMessage({ ...payload, requestId }, link!.origin)
+  })
+}
+
+/** Asks Claude through the linked translator tab. json: the answer is parsed as JSON. careful: the strongest model. */
+export function askClaude(prompt: string, opts: { json?: boolean; careful?: boolean } = {}): Promise<{ text?: string; value?: unknown }> {
+  if (!link || link.win.closed) return Promise.reject(new Error('Claude is not linked. Open Story Desk from the Claude translator page, and keep that tab open.'))
+  const requestId = Math.random().toString(36).slice(2)
+  return new Promise((resolve, reject) => {
+    waiters.set(requestId, { resolve: () => {}, reject, ask: resolve })
+    link!.win.postMessage({ format: 'story-desk-ask', requestId, prompt, json: !!opts.json, careful: !!opts.careful }, link!.origin)
   })
 }
