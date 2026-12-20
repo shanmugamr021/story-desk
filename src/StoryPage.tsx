@@ -28,7 +28,8 @@ export function StoryPage({ id, partId, sceneId }: { id: string; partId?: string
   }, [id])
   useEffect(() => { setStory(undefined); load() }, [load])
   const [hideList, setHideList] = useState(() => { try { return !!localStorage.getItem('sd-hide-list') } catch { return false } })
-  const [ai, setAi] = useState(() => { try { return !!localStorage.getItem('sd-ai-open') } catch { return false } })
+  // On a phone the assistant covers the page, so it starts closed there.
+  const [ai, setAi] = useState(() => { try { return innerWidth > 820 && !!localStorage.getItem('sd-ai-open') } catch { return false } })
   const toggleAi = (v: boolean) => { setAi(v); try { localStorage.setItem('sd-ai-open', v ? '1' : '') } catch { /* private mode */ } }
   useEffect(() => { const f = () => toggleAi(true); addEventListener('sd-ask', f); return () => removeEventListener('sd-ask', f) }, [])
 

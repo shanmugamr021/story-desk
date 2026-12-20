@@ -51,11 +51,13 @@ function Shell({ user, children }: { user?: User; children: React.ReactNode }) {
     <>
       <header className="top">
         <a href="#/" className="brand"><span className="logo" aria-hidden>✒</span> Story Desk</a>
-        {user && <a href="#/" className="toplink">My stories</a>}
-        {user && <a href="#/characters" className="toplink">Characters</a>}
-        {user && <a href="#/books" className="toplink">Books</a>}
-        {user && <InboxLink />}
-        {user && !openedByTranslator() && <a href={translatorUrl} className="toplink" target="_blank" rel="noopener">Claude translator ↗</a>}
+        {user && <nav className="toplinks">
+          <a href="#/" className="toplink">My stories</a>
+          <a href="#/characters" className="toplink">Characters</a>
+          <a href="#/books" className="toplink">Books</a>
+          <InboxLink />
+          {!openedByTranslator() && <a href={translatorUrl} className="toplink" target="_blank" rel="noopener">Claude translator ↗</a>}
+        </nav>}
         <ClaudeBadge />
         <ThemeToggle />
         {user && <span className="who">{user.displayName ?? user.email}<button className="btn ghost sm" onClick={() => signOutNow()}>Sign out</button></span>}

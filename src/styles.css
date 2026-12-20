@@ -514,3 +514,23 @@ img.cover { display: block; object-fit: cover; background: var(--panel2) }
 .catchup-body { white-space: pre-wrap; line-height: 1.6; font-size: 14.5px; margin-top: 8px; max-height: 420px; overflow: auto; }
 .since { margin: 8px 0; padding: 8px 10px; background: var(--panel2); border-radius: 8px; }
 .since ul { margin: 4px 0; padding-left: 18px; }
+
+/* Top bar: links in one row; on a phone they move to a second row that scrolls sideways */
+.toplinks { display: flex; align-items: center; min-width: 0 }
+@media (max-width: 820px) {
+  .top { flex-wrap: wrap; gap: 6px 10px; padding: 8px 12px }
+  .top .brand { flex: 1 }
+  .toplinks { order: 5; width: 100%; overflow-x: auto; gap: 18px; padding: 2px 0 4px; scrollbar-width: none; -webkit-overflow-scrolling: touch }
+  .toplinks::-webkit-scrollbar { display: none }
+  .toplinks .toplink { margin-left: 0; white-space: nowrap; flex-shrink: 0 }
+  .top .who { margin-left: 0 }
+  .top .who .btn { padding: 4px 8px }
+  .assistant { width: 100vw; border-left: 0 }
+  .ai-resize { display: none }
+  .shelf { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 16px 12px }
+  .pc-title { font-size: 12.5px } .pc-title.sm { font-size: 11px } .pc-title.xs { font-size: 10px }
+  .modal-back { padding: 0; align-items: end }
+  .modal { width: 100%; max-height: 92vh; border-radius: 16px 16px 0 0 }
+  .booktools .seg { order: 3 }
+  .artpanel { position: fixed; inset: 0; z-index: 45; height: auto; border-radius: 0; overflow: auto }
+}
