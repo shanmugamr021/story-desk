@@ -3,6 +3,7 @@ export interface Release { version: string; date: string; title: string; items: 
 export const RELEASES: Release[] = [
   { version: '1.11', date: '2026-12-20', title: 'Pictures in the page', items: [
     'A picture you upload for a scene now shows at the start of that scene in Read and Write, like an illustration in a printed book. Click it to see it larger.',
+    'Other parts in the chapter list stay folded until you open them.',
   ] },
   { version: '1.10', date: '2026-12-20', title: 'Inbox for roleplay chapters', items: [
     'An Inbox page: chapters your Story writing chat saves to the "00 Story Desk inbox" folder in Drive come in here to accept into the right story or skip.',

@@ -63,6 +63,7 @@ const guard = (e: { preventDefault: () => void }) => { if (!leaveOk()) e.prevent
 function PartList({ story, parts, cur, special, sceneId, onChange }: { story: Story; parts: Part[]; cur?: Part; special?: string; sceneId?: string; onChange: () => void }) {
   const [busy, setBusy] = useState(false)
   const [open, setOpen] = useState(false)
+  const [otherOpen, setOtherOpen] = useState(false)
   const [arch, setArch] = useState(!!cur?.archived)
   const chapters = parts.filter(p => !p.archived && p.kind === 'chapter')
   const others = parts.filter(p => !p.archived && p.kind !== 'chapter')
@@ -110,7 +111,12 @@ function PartList({ story, parts, cur, special, sceneId, onChange }: { story: St
           {chapters.map(item)}
           {!chapters.length && <p className="muted tiny pad">No chapters yet.</p>}
         </div>
-        {others.length > 0 && <div className="group"><h4>Other parts <span>{others.length}</span></h4>{others.map(item)}</div>}
+        {others.length > 0 && (
+          <div className="group">
+            <button className="arch-toggle" onClick={() => setOtherOpen(!otherOpen)} aria-expanded={otherOpen || others.some(p => p.id === cur?.id)}>{otherOpen || others.some(p => p.id === cur?.id) ? '▾' : '▸'} Other parts <span>{others.length}</span></button>
+            {(otherOpen || others.some(p => p.id === cur?.id)) && others.map(item)}
+          </div>
+        )}
         {cur && <div className="row tight"><button className="btn sm" onClick={() => move(-1)} title="Move up">↑ Up</button><button className="btn sm" onClick={() => move(1)} title="Move down">↓ Down</button></div>}
         <button className="btn sm" disabled={busy} onClick={add}>+ Add a chapter</button>
         {archived.length > 0 && (
