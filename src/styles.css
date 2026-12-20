@@ -715,3 +715,5 @@ label.inl { display: inline-flex; align-items: center; gap: 6px; margin: 0; font
 .char-pic img { width: 100%; height: 100%; object-fit: cover }
 .card.char { display: grid; gap: 6px; align-content: start }
 .card.char p { margin: 0 }
+.note.clashes.slim { padding: 4px 10px }
+.characters .subh2 { margin: 0 }

@@ -362,6 +362,7 @@ export function CharactersPage({ storyId, embedded }: { storyId?: string; embedd
   const load = () => listCharacters().then(setList, e => setErr(msg(e)))
   useEffect(() => { load(); listStories().then(setStories, () => {}) }, [])
   const clash = useMemo(() => clashes(list ?? []), [list])
+  const myClash = only ? clash.filter(x => x.a.storyIds.includes(only) || x.b.storyIds.includes(only)) : clash
   const title = (id: string) => stories.find(s => s.id === id)?.title ?? id
   const shown = (list ?? []).filter(c => !only || c.storyIds.includes(only))
   const [pics, setPics] = useState<Img[]>([])
@@ -381,15 +382,19 @@ export function CharactersPage({ storyId, embedded }: { storyId?: string; embedd
   return (
     <div className={`characters ${embedded ? '' : 'wrap'}`}>
       {!embedded && <nav className="crumbs"><a href="#/stories">My stories</a> <span>›</span> <span>Characters</span></nav>}
-      <h1 className="ptitle2">Characters</h1>
-      <p className="muted small">Everyone in all your stories, in one place, so no two characters share a name, a look or a nature.</p>
-      <div className="row tight">
-        <select value={only} onChange={e => setOnly(e.target.value)} aria-label="Story"><option value="">All stories</option>{stories.map(s => <option key={s.id} value={s.id}>{s.title}</option>)}</select>
-        <button className="btn primary sm" onClick={() => setEdit({ ...BLANK, storyIds: only ? [only] : [] })}>+ Add a character</button>
-      </div>
-      {clash.length > 0 && (
-        <details className="note clashes"><summary><strong>{clash.length} pairs too alike</strong> <span className="muted small">(names or looks repeated across stories; open to see them)</span></summary>
-          <ul>{clash.map((c, i) => <li key={i}>{c.a.name} and {c.b.name}: {c.why.toLowerCase()}.</li>)}</ul>
+      {embedded
+        ? <div className="row between tight"><h2 className="subh2">Characters <span className="muted small">{shown.length}</span></h2><button className="btn sm" onClick={() => setEdit({ ...BLANK, storyIds: only ? [only] : [] })}>+ Add</button></div>
+        : <>
+          <h1 className="ptitle2">Characters</h1>
+          {!only && <p className="muted small">Everyone in all your stories, in one place, so no two characters share a name, a look or a nature.</p>}
+          <div className="row tight">
+            <select value={only} onChange={e => setOnly(e.target.value)} aria-label="Story"><option value="">All stories</option>{stories.map(s => <option key={s.id} value={s.id}>{s.title}</option>)}</select>
+            <button className="btn primary sm" onClick={() => setEdit({ ...BLANK, storyIds: only ? [only] : [] })}>+ Add a character</button>
+          </div>
+        </>}
+      {myClash.length > 0 && (
+        <details className={`note clashes ${only ? 'slim tiny' : ''}`}><summary>{only ? <span className="muted">{myClash.length} name{myClash.length === 1 ? '' : 's'} here also used in other stories</span> : <><strong>{myClash.length} pairs too alike</strong> <span className="muted small">(names or looks repeated across stories; open to see them)</span></>}</summary>
+          <ul>{myClash.map((c, i) => <li key={i}>{c.a.name} and {c.b.name}: {c.why.toLowerCase()}.</li>)}</ul>
         </details>
       )}
       {err && <p className="error">{err}</p>}
