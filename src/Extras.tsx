@@ -432,7 +432,7 @@ function Cover({ b }: { b: Pick<Book, 'title' | 'author' | 'cover'> }) {
 function CoverField({ book, onChange }: { book: Partial<Book> & { title: string; author: string }; onChange: (c: Partial<Book>) => void }) {
   const [busy, setBusy] = useState('')
   const file = useRef<HTMLInputElement>(null)
-  const search = async () => { setBusy('Looking…'); const f = await findCover(book); setBusy(f ? '' : 'No cover found online. You can upload one.'); if (f) onChange({ ...f, coverTried: Date.now() }) }
+  const search = async () => { setBusy('Looking…'); const f = await findCover(book); if (f === 'busy') { setBusy('Google Books is busy just now. Try again in a minute.'); return } setBusy(f ? '' : 'No cover found online. You can upload one.'); if (f) onChange({ ...f, coverTried: Date.now() }) }
   const upload = async (f?: File) => { if (!f) return; try { onChange({ cover: await shrinkCover(f), coverFrom: 'upload' }) } catch (e) { setBusy(msg(e)) } if (file.current) file.current.value = '' }
   return (
     <div className="coverfield">
@@ -471,9 +471,10 @@ export function BooksPage() {
       for (let i = 0; i < todo.length && !stop; i++) {
         const b = todo[i]; setFinding(`Finding covers… ${i + 1} of ${todo.length}`)
         const f = await findCover(b)
+        if (f === 'busy') { setFinding('Google Books is busy; covers will be looked for again next time.'); await new Promise(r => setTimeout(r, 4000)); break }
         await setBookCover(b.id, { ...(f ?? {}), coverTried: Date.now() }).catch(() => {})
         setList(l => l?.map(x => x.id === b.id ? { ...x, ...(f ?? {}), coverTried: Date.now() } : x) ?? l)
-        await new Promise(r => setTimeout(r, 250))
+        await new Promise(r => setTimeout(r, 900))
       }
       setFinding('')
     })()
