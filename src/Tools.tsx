@@ -391,7 +391,7 @@ export function TimelineView({ story, parts }: { story: Story; parts: Part[] }) 
             <tr key={l.id}><th style={{ ['--c' as string]: l.color }} className="tl-land"><span>{l.name}</span>{'ta' in l && l.ta && <span lang="ta" className="tiny">{l.ta}</span>}{'heroine' in l && l.heroine && <span className="tiny muted" lang={ta(l.heroine)}>{l.heroine}</span>}</th>
               {years.map(y => <td key={y}>{t.items.filter(i => i.land === l.id && i.year === y).sort((a, b) => a.order - b.order).map(i => {
                 const p = parts.find(x => x.id === i.partId)
-                return <button key={i.id} className={`tl-chip ${p ? 'real' : 'planned'}`} style={{ ['--c' as string]: l.color }} title={i.note || (p ? 'Written chapter' : 'Planned, not written yet')} onClick={() => setEdit(i)} lang={ta(p?.title ?? i.title)}>{p ? p.title : i.title}</button>
+                return <button key={i.id} className={`tl-chip ${p ? 'real' : 'planned'}`} style={{ ['--c' as string]: l.color }} title={[p ? `In ${p.title}` : 'Planned, not written yet', i.note].filter(Boolean).join(' · ')} onClick={() => setEdit(i)} lang={ta(p?.title ?? i.title)}>{i.title || p?.title}</button>
               })}</td>)}
             </tr>))}</tbody>
         </table>
