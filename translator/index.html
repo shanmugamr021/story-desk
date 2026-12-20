@@ -63,6 +63,12 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
 </section>
 </div>
 
+<section class="step" style="margin-top:16px">
+<h2>Or link Story Desk to this page</h2>
+<p class="small mute">Open Story Desk from here, keep this tab open, and Story Desk's translate buttons fill the Tamil or English by themselves. No copy and paste.</p>
+<div class="bar"><button id="link" class="main">Open Story Desk linked to Claude</button><span id="linkstate" class="small"></span></div>
+</section>
+
 <div id="pairs" class="pairs"></div>
 </main>
 
@@ -106,6 +112,33 @@ function batches(rows) {
   return out
 }
 
+
+async function translateRows(m, rows, opts, onProgress) {
+  const done = [], bs = batches(rows)
+  for (let i = 0; i < bs.length; i++) {
+    onProgress && onProgress(done.length + bs[i].length, done.map(x => x.view))
+    const lines = bs[i].map(r => ({ id: String(r.id), kind: r.type || 'narration', from: r.from === 'ta' ? 'Tamil' : 'English', text: String(r.text) }))
+    const res = await sample.json(`${RULES}
+
+Story: ${m.story || ''}
+Chapter: ${m.chapter || ''}
+Scene: ${m.scene || ''}
+
+Lines to translate (JSON):
+${JSON.stringify(lines)}
+
+Reply with only a JSON array with one object per line, same ids and order: [{"id":"…","text":"<translation>"}]`, opts)
+    const got = new Map((Array.isArray(res) ? res : []).filter(x => x && x.id != null).map(x => [String(x.id), String(x.text || '').trim()]))
+    for (const r of bs[i]) {
+      const t = got.get(String(r.id)); if (!t) continue
+      const row = r.from === 'ta' ? { id: r.id, en: t } : { id: r.id, ta: t }
+      done.push({ row, view: { kind: r.type, from: r.from, en: row.en ?? r.text, ta: row.ta ?? r.text } })
+    }
+    onProgress && onProgress(done.length, done.map(x => x.view))
+  }
+  return done.map(x => x.row)
+}
+
 const errText = e => {
   const c = e && e.code
   if (c === 'not_granted' || c === 'sampling_disabled') return 'Claude was not allowed for this page.'
@@ -146,29 +179,14 @@ go.onclick = async () => {
       showPairs([{ from, en: from === 'en' ? input.text : out.value, ta: from === 'ta' ? input.text : out.value }])
       setStatus('Done. Copy it with the Copy button.')
     } else {
-      const m = input.meta, done = [], bs = batches(input.rows)
-      for (let i = 0; i < bs.length; i++) {
-        setStatus(`Translating ${done.length + 1} to ${done.length + bs[i].length} of ${input.rows.length} paragraphs…`)
-        const lines = bs[i].map(r => ({ id: String(r.id), kind: r.type || 'narration', from: r.from === 'ta' ? 'Tamil' : 'English', text: String(r.text) }))
-        const res = await sample.json(`${RULES}
-
-Story: ${m.story || ''}
-Chapter: ${m.chapter || ''}
-Scene: ${m.scene || ''}
-
-Lines to translate (JSON):
-${JSON.stringify(lines)}
-
-Reply with only a JSON array with one object per line, same ids and order: [{"id":"…","text":"<translation>"}]`, opts)
-        const got = new Map((Array.isArray(res) ? res : []).filter(x => x && x.id != null).map(x => [String(x.id), String(x.text || '').trim()]))
-        for (const r of bs[i]) {
-          const t = got.get(String(r.id)); if (!t) continue
-          done.push(r.from === 'ta' ? { id: r.id, en: t } : { id: r.id, ta: t })
-        }
-        showPairs(done.map(d => { const r = input.rows.find(x => x.id === d.id); return { kind: r.type, from: r.from, en: d.en ?? r.text, ta: d.ta ?? r.text } }))
-        out.value = JSON.stringify({ format: 'story-desk-translated', story: m.story, chapter: m.chapter, scene: m.scene, sceneId: m.sceneId, rows: done })
-      }
+      const m = input.meta
+      const done = await translateRows(m, input.rows, opts, (n, list) => {
+        setStatus(`Translating ${n} of ${input.rows.length} paragraphs…`)
+        showPairs(list)
+        out.value = JSON.stringify({ format: 'story-desk-translated', story: m.story, chapter: m.chapter, scene: m.scene, sceneId: m.sceneId, rows: list.map(x => x.row) })
+      })
       const missed = input.rows.length - done.length
+      out.value = JSON.stringify({ format: 'story-desk-translated', story: m.story, chapter: m.chapter, scene: m.scene, sceneId: m.sceneId, rows: done })
       setStatus(missed ? `Done, but ${missed} paragraph${missed > 1 ? 's were' : ' was'} left out. Press Translate again for the rest.` : `Done: ${done.length} paragraphs. Press Copy, then Paste translations in Story Desk.`, !!missed)
     }
   } catch (e) {
@@ -178,6 +196,37 @@ Reply with only a JSON array with one object per line, same ids and order: [{"id
     go.disabled = false; stop.hidden = true; copyBtn.disabled = !out.value; ctl = null
   }
 }
+
+// Link with Story Desk: Story Desk opened from here sends rows with postMessage and gets the translation back.
+const SD = 'https://shanmugamr021.github.io'
+const linkState = $('linkstate')
+let queue = Promise.resolve()
+$('link').onclick = () => {
+  const w = window.open(SD + '/story-desk/#/', 'story-desk-linked')
+  linkState.textContent = w ? 'Opening Story Desk… keep this tab open.' : 'Your browser opened it without a link back. Use copy and paste above instead.'
+}
+addEventListener('message', e => {
+  if (e.origin !== SD || !e.source) return
+  const d = e.data || {}
+  const reply = msg => { try { e.source.postMessage(msg, SD) } catch {} }
+  if (d.format === 'story-desk-hello') { reply({ format: 'claude-translator-ready', ok: !!sample }); linkState.textContent = 'Story Desk is linked. Keep this tab open.'; return }
+  if (d.format !== 'story-desk-translate' || !Array.isArray(d.rows)) return
+  const rows = d.rows.filter(r => r && r.id && String(r.text || '').trim()).slice(0, 400)
+  queue = queue.then(async () => {
+    if (!sample) { reply({ format: 'story-desk-translated', requestId: d.requestId, error: 'Claude is not available on the translator page.' }); return }
+    setStatus(`Story Desk asked for ${rows.length} paragraph${rows.length > 1 ? 's' : ''} from "${String(d.scene || '').slice(0, 60)}". Translating… (the first time, allow Claude when asked)`)
+    try {
+      const done = await translateRows(d, rows, { modelTier: $('careful').checked ? 'complex' : 'default' }, (n, list) => {
+        showPairs(list); reply({ format: 'story-desk-progress', requestId: d.requestId, done: n, total: rows.length })
+      })
+      reply({ format: 'story-desk-translated', requestId: d.requestId, sceneId: d.sceneId, rows: done })
+      setStatus(`Sent ${done.length} paragraph${done.length === 1 ? '' : 's'} back to Story Desk.`)
+    } catch (err) {
+      reply({ format: 'story-desk-translated', requestId: d.requestId, error: errText(err) })
+      setStatus(errText(err), true)
+    }
+  })
+})
 stop.onclick = () => ctl && ctl.abort()
 copyBtn.onclick = () => {
   navigator.clipboard.writeText(out.value).then(() => { $('copied').textContent = 'Copied.' },

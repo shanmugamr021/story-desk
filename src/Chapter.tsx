@@ -7,6 +7,7 @@ import { listVersions, partText, savePart, setArchived, type Part, type Story, t
 import { msg } from './Library'
 import { emptyRow, emptyScene, isTamilPara, rid, ROW_TYPES, rowWords, sceneWords, scenesText, scenesWords, textToScenes, type Row, type RowType, type Scene } from './scenes'
 import { translatorUrl } from './config'
+import { claudeLinked, onLinkChange, translateViaClaude } from './claudeLink'
 import { diff, download, fmtTime, safeName } from './util'
 
 type Tab = 'write' | 'read' | 'versions'
@@ -24,7 +25,10 @@ export function ChapterView({ story, part, sceneId, onSaved }: { story: Story; p
   const [title, setTitle] = useState(part.title)
   const [scenes, setScenes] = useState<Scene[]>(() => scenesOf(part))
   const [lang, setLang] = useState<Lang>(() => (localStorage.getItem('sd-lang') as Lang) || 'both')
-  const [tr, setTr] = useState<{ sceneId: string; count: number; copied: boolean; paste: boolean; text: string; note: string } | null>(null)
+  const [tr, setTr] = useState<{ sceneId: string; count: number; copied: boolean; paste: boolean; text: string; note: string; auto?: boolean } | null>(null)
+  const [linked, setLinked] = useState(claudeLinked)
+  useEffect(() => onLinkChange(() => setLinked(claudeLinked())), [])
+  const scenesRef = useRef(scenes); scenesRef.current = scenes
   const [saving, setSaving] = useState(false)
   const [err, setErr] = useState('')
   const base = useMemo(() => JSON.stringify(scenesOf(saved)), [saved])
@@ -80,6 +84,12 @@ export function ChapterView({ story, part, sceneId, onSaved }: { story: Story; p
     const payload = JSON.stringify({ format: 'story-desk-translate', story: story.title, chapter: title, scene: scene.title, sceneId: scene.id,
       rows: rows.map(({ r, from }) => ({ id: r.id, type: r.type, from, text: from === 'en' ? r.en : r.ta })) })
     const base = { sceneId: scene.id, count: rows.length, paste: false, text: '', note: '' }
+    if (claudeLinked()) {
+      setTr({ ...base, copied: false, auto: true, note: 'Claude is translating… (the first time, allow Claude in the translator tab)' })
+      translateViaClaude(JSON.parse(payload), (d, t) => setTr(x => x && x.auto ? { ...x, note: `Claude is translating… ${Math.min(d, t)} of ${t}` } : x))
+        .then(rows => applyRows(rows), e => setTr(x => x && { ...x, note: msg(e) }))
+      return
+    }
     navigator.clipboard.writeText(payload).then(() => setTr({ ...base, copied: true }), () => setTr({ ...base, copied: false, text: payload }))
   }
   const trMissing = (scene: Scene) => sendToClaude(scene, scene.rows
@@ -90,8 +100,11 @@ export function ChapterView({ story, part, sceneId, onSaved }: { story: Story; p
     let j: { format?: string; rows?: { id?: string; en?: string; ta?: string }[] }
     try { j = JSON.parse(raw.trim()) } catch { setTr(t => t && { ...t, paste: true, note: 'That is not the translator\'s answer. Press Copy on the translator page, then try again.' }); return }
     if (j?.format !== 'story-desk-translated' || !Array.isArray(j.rows)) { setTr(t => t && { ...t, paste: true, note: 'That is not the translator\'s answer. Press Copy on the translator page, then try again.' }); return }
-    const got = new Map(j.rows.filter(x => x && x.id).map(x => [String(x.id), x]))
-    const n = scenes.reduce((k, s) => k + s.rows.filter(r => got.has(r.id)).length, 0)
+    applyRows(j.rows)
+  }
+  const applyRows = (list: { id?: string; en?: string; ta?: string }[]) => {
+    const got = new Map(list.filter(x => x && x.id).map(x => [String(x.id), x]))
+    const n = scenesRef.current.reduce((k, s) => k + s.rows.filter(r => got.has(r.id)).length, 0)
     setScenes(l => l.map(s => ({ ...s, rows: s.rows.map(r => {
       const x = got.get(r.id); if (!x) return r
       return { ...r, ...(typeof x.en === 'string' && x.en.trim() ? { en: x.en.trim() } : {}), ...(typeof x.ta === 'string' && x.ta.trim() ? { ta: x.ta.trim() } : {}) }
@@ -121,6 +134,7 @@ export function ChapterView({ story, part, sceneId, onSaved }: { story: Story; p
       <div className="tabs" role="tablist">
         {(['write', 'read', 'versions'] as Tab[]).map(t => <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{t === 'write' ? 'Write' : t === 'read' ? 'Read' : 'Versions'}</button>)}
         <span className="grow" />
+        {linked && <span className="muted small" title="Translate buttons send paragraphs to the Claude translator tab">Claude linked</span>}
         <div className="seg" role="group" aria-label="Languages shown">
           {(['both', 'en', 'ta'] as Lang[]).map(l => <button key={l} className={lang === l ? 'on' : ''} onClick={() => setLang(l)}>{l === 'both' ? 'Both' : l === 'en' ? 'English' : 'தமிழ்'}</button>)}
         </div>
@@ -144,13 +158,14 @@ export function ChapterView({ story, part, sceneId, onSaved }: { story: Story; p
               </header>
               {tr?.sceneId === s.id && (
                 <div className="trpanel">
-                  <p>{tr.copied ? `Copied ${tr.count} paragraph${tr.count > 1 ? 's' : ''} for Claude.` : `Your browser didn't let me copy. Select the box below and copy it.`} Open the translator, paste, press Translate, then Copy. Come back here and press Paste translations.</p>
-                  {!tr.copied && tr.text && <textarea className="trbox" readOnly value={tr.text} onFocus={e => e.currentTarget.select()} />}
-                  <div className="row">
+                  {tr.auto ? <p>Sent {tr.count} paragraph{tr.count > 1 ? 's' : ''} to the Claude translator tab.</p> : <p>{tr.copied ? `Copied ${tr.count} paragraph${tr.count > 1 ? 's' : ''} for Claude.` : `Your browser didn't let me copy. Select the box below and copy it.`} Open the translator, paste, press Translate, then Copy. Come back here and press Paste translations.</p>}
+                  {!tr.auto && !tr.copied && tr.text && <textarea className="trbox" readOnly value={tr.text} onFocus={e => e.currentTarget.select()} />}
+                  {!tr.auto && <div className="row">
                     <a className="btn primary sm" href={translatorUrl} target="_blank" rel="noopener">Open the Claude translator</a>
                     <button className="btn sm" onClick={pasteTranslations}>Paste translations</button>
                     <button className="btn ghost sm" onClick={() => setTr(null)}>Close</button>
-                  </div>
+                  </div>}
+                  {tr.auto && <div className="row"><button className="btn ghost sm" onClick={() => setTr(null)}>Close</button></div>}
                   {tr.paste && <textarea className="trbox" placeholder="Paste the translator's answer here" onChange={e => e.target.value.trim() && applyTranslations(e.target.value)} />}
                   {tr.note && <p className="muted small">{tr.note}</p>}
                 </div>

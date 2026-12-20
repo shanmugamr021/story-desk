@@ -1,0 +1,49 @@
+// Link with the Claude translator page. When Story Desk is opened from that page's
+// "Open Story Desk linked to Claude" button, the two pages talk with postMessage:
+// Story Desk sends the paragraphs, the page translates them with Claude and sends them back.
+// Without that link, Story Desk falls back to copy and paste.
+
+type Row = { id: string; en?: string; ta?: string }
+type Waiter = { resolve: (rows: Row[]) => void; reject: (e: Error) => void; onProgress?: (done: number, total: number) => void }
+
+const okOrigin = (o: string) => /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*\.claudeusercontent\.com$/.test(o)
+let link: { win: Window; origin: string } | null = null
+const waiters = new Map<string, Waiter>()
+const subs = new Set<() => void>()
+
+export const claudeLinked = () => !!link && !link.win.closed
+export const onLinkChange = (f: () => void) => { subs.add(f); return () => { subs.delete(f) } }
+
+addEventListener('message', e => {
+  const d = e.data || {}
+  if (!okOrigin(e.origin) || !e.source || e.source !== window.opener) return
+  if (d.format === 'claude-translator-ready') {
+    link = { win: e.source as Window, origin: e.origin }
+    subs.forEach(f => f())
+    return
+  }
+  const w = typeof d.requestId === 'string' ? waiters.get(d.requestId) : undefined
+  if (!w) return
+  if (d.format === 'story-desk-progress') w.onProgress?.(Number(d.done) || 0, Number(d.total) || 0)
+  if (d.format === 'story-desk-translated') {
+    waiters.delete(d.requestId)
+    if (d.error) w.reject(new Error(String(d.error)))
+    else w.resolve(Array.isArray(d.rows) ? d.rows.filter((r: Row) => r && typeof r.id === 'string') : [])
+  }
+})
+
+/** Says hello to the page that opened Story Desk; it answers only if it is the Claude translator. Carries no story text. */
+export function helloClaude() {
+  try { window.opener?.postMessage({ format: 'story-desk-hello' }, '*') } catch { /* no opener */ }
+}
+helloClaude()
+
+/** Sends paragraphs to the linked translator and resolves with the translations. */
+export function translateViaClaude(payload: object, onProgress?: (done: number, total: number) => void): Promise<Row[]> {
+  if (!link || link.win.closed) return Promise.reject(new Error('The Claude translator tab is closed. Open Story Desk again from it.'))
+  const requestId = Math.random().toString(36).slice(2)
+  return new Promise((resolve, reject) => {
+    waiters.set(requestId, { resolve, reject, onProgress })
+    link!.win.postMessage({ ...payload, requestId }, link!.origin)
+  })
+}
