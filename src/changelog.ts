@@ -1,6 +1,12 @@
 // What changed in Story Desk, newest first. Add an entry with each release; the footer shows the top version.
 export interface Release { version: string; date: string; title: string; items: string[] }
 export const RELEASES: Release[] = [
+  { version: '1.17', date: '2026-12-20', title: 'Home', items: [
+    'Story Desk opens on Home: pick up the chapter you were last in, your own to-do list, open issues and sync items across stories, the stories you are writing and the books you are reading.',
+    'For the chapter in hand: its words, how long your chapters usually run, the time left at your writing pace, and next steps from Claude on how to finish it.',
+    'Reading now: update your page and see roughly how many days are left at your reading pace.',
+    'Night theme is the default. My stories moved to its own link.',
+  ] },
   { version: '1.16', date: '2026-12-20', title: 'Sort and filter books; phone layout', items: [
     'Sort books by date added, date finished, title, author, rating or pages, ascending or descending.',
     'Filter by author, rating and language, beside the status chips and search. Story Desk remembers your last choice.',

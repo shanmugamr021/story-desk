@@ -27,21 +27,27 @@ export function StoryPage({ id, partId, sceneId }: { id: string; partId?: string
     try { const [s, p] = await Promise.all([getStory(id), listParts(id)]); setStory(s); setParts(p) } catch (e) { setErr(msg(e)) }
   }, [id])
   useEffect(() => { setStory(undefined); load() }, [load])
+  // Remember where you were, for Home's "Pick up where you left off".
+  useEffect(() => {
+    const p = parts.find(x => x.id === partId)
+    if (!story || !p) return
+    try { localStorage.setItem('sd-last', JSON.stringify({ sid: story.id, story: story.title, pid: p.id, part: p.title, at: Date.now() })) } catch { /* private mode */ }
+  }, [story, parts, partId])
   const [hideList, setHideList] = useState(() => { try { return !!localStorage.getItem('sd-hide-list') } catch { return false } })
   // On a phone the assistant covers the page, so it starts closed there.
   const [ai, setAi] = useState(() => { try { return innerWidth > 820 && !!localStorage.getItem('sd-ai-open') } catch { return false } })
   const toggleAi = (v: boolean) => { setAi(v); try { localStorage.setItem('sd-ai-open', v ? '1' : '') } catch { /* private mode */ } }
   useEffect(() => { const f = () => toggleAi(true); addEventListener('sd-ask', f); return () => removeEventListener('sd-ask', f) }, [])
 
-  if (err) return <div className="wrap"><p className="error">{err}</p><a href="#/">Back to the library</a></div>
+  if (err) return <div className="wrap"><p className="error">{err}</p><a href="#/stories">Back to the library</a></div>
   if (story === undefined) return <div className="wrap"><p className="muted">Opening…</p></div>
-  if (!story) return <div className="wrap"><p>This story isn't in your library.</p><a href="#/">Back to the library</a></div>
+  if (!story) return <div className="wrap"><p>This story isn't in your library.</p><a href="#/stories">Back to the library</a></div>
   const cur = parts.find(p => p.id === partId)
   const special = partId === '_plan' || partId === '_issues' || partId === '_history' || partId === '_characters' ? partId : undefined
   return (
     <div className="story-page">
       <nav className="crumbs">
-        <button className="btn sidetoggle" title={hideList ? 'Show the chapter list' : 'Hide the chapter list'} aria-label={hideList ? 'Show the chapter list' : 'Hide the chapter list'} onClick={() => { const v = !hideList; setHideList(v); try { localStorage.setItem('sd-hide-list', v ? '1' : '') } catch { /* private mode */ } }}>{hideList ? '›' : '‹'}</button><a href="#/">My stories</a> <span>›</span> <a href={link(id)} lang={isTamil(story.title) ? 'ta' : undefined}>{story.title}</a>{cur && <> <span>›</span> <span>{cur.title}</span></>}{special && <> <span>›</span> <span>{special === '_plan' ? 'Story plan' : special === '_history' ? 'History' : special === '_characters' ? 'Characters' : 'Issues and to-do'}</span></>}
+        <button className="btn sidetoggle" title={hideList ? 'Show the chapter list' : 'Hide the chapter list'} aria-label={hideList ? 'Show the chapter list' : 'Hide the chapter list'} onClick={() => { const v = !hideList; setHideList(v); try { localStorage.setItem('sd-hide-list', v ? '1' : '') } catch { /* private mode */ } }}>{hideList ? '›' : '‹'}</button><a href="#/stories">My stories</a> <span>›</span> <a href={link(id)} lang={isTamil(story.title) ? 'ta' : undefined}>{story.title}</a>{cur && <> <span>›</span> <span>{cur.title}</span></>}{special && <> <span>›</span> <span>{special === '_plan' ? 'Story plan' : special === '_history' ? 'History' : special === '_characters' ? 'Characters' : 'Issues and to-do'}</span></>}
         <span className="grow" />{!ai && <button className="btn sm aibtn" onClick={() => toggleAi(true)}>✦ Story Assistant</button>}</nav>
       <div className={`split ${hideList ? 'nolist' : ''}`}>
         <PartList story={story} parts={parts} cur={cur} special={special} sceneId={sceneId} onChange={load} />

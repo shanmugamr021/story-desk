@@ -26,7 +26,7 @@ export function InboxPage() {
   const done = (items ?? []).filter(i => i.state !== 'pending')
   return (
     <div className="inboxpage wrap">
-      <nav className="crumbs"><a href="#/">My stories</a> <span>›</span> <span>Inbox</span></nav>
+      <nav className="crumbs"><a href="#/stories">My stories</a> <span>›</span> <span>Inbox</span></nav>
       <h1 className="ptitle2">Inbox</h1>
       <p className="muted small">Chapters played in your Story writing chat arrive in the private "00 Story Desk inbox" folder in My Stories on Drive. Bring them in here, check each one, then accept it into its story or skip it. Accepting keeps the chapter as it was under Versions.</p>
       <div className="row tight"><button className="btn primary" disabled={!!busy} onClick={check}>{busy ? 'Opening…' : 'Check the Drive inbox'}</button>{note && <span className="muted small">{note}</span>}</div>

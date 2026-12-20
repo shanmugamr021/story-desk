@@ -370,7 +370,7 @@ export function CharactersPage({ storyId, embedded }: { storyId?: string; embedd
   }
   return (
     <div className={`characters ${embedded ? '' : 'wrap'}`}>
-      {!embedded && <nav className="crumbs"><a href="#/">My stories</a> <span>›</span> <span>Characters</span></nav>}
+      {!embedded && <nav className="crumbs"><a href="#/stories">My stories</a> <span>›</span> <span>Characters</span></nav>}
       <h1 className="ptitle2">Characters</h1>
       <p className="muted small">Everyone in all your stories, in one place, so no two characters share a name, a look or a nature.</p>
       <div className="row tight">
@@ -577,7 +577,7 @@ export function BooksPage() {
   const stars = (r?: number) => r ? '★'.repeat(Math.round(r)) + '☆'.repeat(5 - Math.round(r)) : ''
   return (
     <div className="books wrap">
-      <nav className="crumbs"><a href="#/">My stories</a> <span>›</span> <span>Books</span></nav>
+      <nav className="crumbs"><a href="#/stories">My stories</a> <span>›</span> <span>Books</span></nav>
       <div className="row between"><h1 className="ptitle2">Books</h1>
         <div className="figs">{[['in the list', all.length], ['finished', count('finished')], ['reading now', count('reading')]].map(([l, n]) => <div key={l as string} className="fig"><b>{n}</b><span>{l}</span></div>)}</div></div>
       <div className="chips">

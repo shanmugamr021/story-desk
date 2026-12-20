@@ -9,6 +9,7 @@ import { BooksPage, CharactersPage } from './Extras'
 import { claudeLinked, onLinkChange, openedByTranslator } from './claudeLink'
 import { RELEASES, VERSION } from './changelog'
 import { InboxPage } from './Inbox'
+import { Home } from './Home'
 import { listInbox } from './inbox'
 
 /** #/ is the library, #/s/<story> a story, #/s/<story>/<part> a part of it, #/s/<story>/<part>/<scene> a scene in a chapter. */
@@ -18,9 +19,9 @@ function useRoute() {
   const m = h.match(/^#\/s\/([^/]+)(?:\/([^/]+))?(?:\/([^/]+))?/)
   const d = (x?: string) => x ? decodeURIComponent(x) : undefined
   const c = h.match(/^#\/characters(?:\/([^/]+))?/)
-  return m ? { story: d(m[1]), part: d(m[2]), scene: d(m[3]), chars: false, books: false, news: false, inbox: false } : { story: d(c?.[1]), part: undefined, scene: undefined, chars: !!c, books: h.startsWith('#/books'), news: h.startsWith('#/whats-new'), inbox: h.startsWith('#/inbox') }
+  return m ? { story: d(m[1]), part: d(m[2]), scene: d(m[3]), chars: false, books: false, news: false, inbox: false, lib: false } : { story: d(c?.[1]), part: undefined, scene: undefined, chars: !!c, books: h.startsWith('#/books'), news: h.startsWith('#/whats-new'), inbox: h.startsWith('#/inbox'), lib: h.startsWith('#/stories') }
 }
-export const go = (story?: string, part?: string) => { location.hash = story ? `#/s/${encodeURIComponent(story)}${part ? '/' + encodeURIComponent(part) : ''}` : '#/' }
+export const go = (story?: string, part?: string) => { location.hash = story ? `#/s/${encodeURIComponent(story)}${part ? '/' + encodeURIComponent(part) : ''}` : '#/stories' }
 
 export function App() {
   const [user, setUser] = useState<User | null | undefined>(undefined)
@@ -41,7 +42,7 @@ export function App() {
   )
   return (
     <Shell user={user}>
-      {r.inbox ? <InboxPage /> : r.news ? <WhatsNew /> : r.books ? <BooksPage /> : r.chars ? <CharactersPage key={r.story ?? ''} storyId={r.story} /> : r.story ? <StoryPage id={r.story} partId={r.part} sceneId={r.scene} /> : <Library />}
+      {r.inbox ? <InboxPage /> : r.news ? <WhatsNew /> : r.books ? <BooksPage /> : r.chars ? <CharactersPage key={r.story ?? ''} storyId={r.story} /> : r.story ? <StoryPage id={r.story} partId={r.part} sceneId={r.scene} /> : r.lib ? <Library /> : <Home />}
     </Shell>
   )
 }
@@ -52,7 +53,8 @@ function Shell({ user, children }: { user?: User; children: React.ReactNode }) {
       <header className="top">
         <a href="#/" className="brand"><span className="logo" aria-hidden>✒</span> Story Desk</a>
         {user && <nav className="toplinks">
-          <a href="#/" className="toplink">My stories</a>
+          <a href="#/" className="toplink">Home</a>
+          <a href="#/stories" className="toplink">My stories</a>
           <a href="#/characters" className="toplink">Characters</a>
           <a href="#/books" className="toplink">Books</a>
           <InboxLink />
@@ -120,7 +122,7 @@ const THEMES = [
   { id: 'ink', name: 'Ink', note: 'Warm dark with amber', a: '#14110f', b: '#e0a458' },
 ]
 function ThemeToggle() {
-  const [t, setT] = useState(() => document.documentElement.dataset.theme || 'light')
+  const [t, setT] = useState(() => document.documentElement.dataset.theme || 'dark')
   const [open, setOpen] = useState(false)
   useEffect(() => { if (!open) return; const f = (e: MouseEvent) => { if (!(e.target as Element).closest('.themepick')) setOpen(false) }; addEventListener('click', f); return () => removeEventListener('click', f) }, [open])
   const pick = (n: string) => { document.documentElement.dataset.theme = n; try { localStorage.setItem('sd-theme', n) } catch { /* private mode */ } setT(n); setOpen(false) }

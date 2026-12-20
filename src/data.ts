@@ -93,7 +93,13 @@ export async function setArchived(sid: string, pid: string, archived: boolean) {
 }
 async function totals(sid: string) {
   const ps = (await listParts(sid)).filter(p => !p.archived)
-  await setDoc(doc(stories(), sid), { words: ps.reduce((a, p) => a + (p.words || 0), 0), parts: ps.length, updatedAt: Date.now() }, { merge: true })
+  const words = ps.reduce((a, p) => a + (p.words || 0), 0)
+  await setDoc(doc(stories(), sid), { words, parts: ps.length, updatedAt: Date.now() }, { merge: true })
+  // One number a day, so Home can work out your writing pace.
+  await setDoc(doc(stories(), sid, 'meta', 'pace'), { days: { [new Date().toLocaleDateString('en-CA')]: words } }, { merge: true }).catch(() => {})
+}
+export async function getPace(sid: string): Promise<Record<string, number>> {
+  const d = await getDoc(doc(stories(), sid, 'meta', 'pace')); return (d.exists() ? d.data().days : null) ?? {}
 }
 /** Saves a part. The text it had before is kept as a version, so it can be compared or restored. */
 export async function savePart(sid: string, p: Part, prev?: Part, note = 'Saved by you') {
