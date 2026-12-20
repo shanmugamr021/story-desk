@@ -1,5 +1,6 @@
 // Writing tools: continuity check, listen mode, contests, story timeline, publisher export and book reviews.
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { getStory, listParts, listStories, partText, words, type Part, type Story } from './data'
 import { listBooks, listCharacters, saveIssue, type Book, type Character } from './studio'
 import { askClaude, claudeLinked } from './claudeLink'
@@ -152,7 +153,7 @@ export function ListenPlayer({ paras, lang, onLang, onAt, onClose }: { paras: Pa
   const azureOn = s.engine === 'azure' && !!s.azure.key && !!s.azure.region
   const robotic = !azureOn && voices.length > 0 && !isNatural(bv, lang)
   const preview = async () => { stop(); const sk = sp.current; if (!sk) return; try { await sk.speak(lang === 'ta' ? 'வணக்கம். இது என் கதையின் ஒரு பகுதி.' : 'Hello. This is how your story will sound.', lang) } catch (e) { setErr(msg(e)) } }
-  return (
+  return createPortal(
     <div className="player" role="region" aria-label="Listen">
       <div className="player-row">
         {state === 'playing' ? <button className="pbtn main" title="Pause" onClick={() => { sp.current?.pause(); setState('paused') }}>⏸</button>
@@ -183,7 +184,8 @@ export function ListenPlayer({ paras, lang, onLang, onAt, onClose }: { paras: Pa
           <button className="btn sm" onClick={preview}>Preview</button>
           <p className="tiny muted">{s.engine === 'azure' ? 'Azure reads the chapter with your own Speech resource; the free tier covers about 500,000 characters a month. The key stays in this browser only. The text goes to Microsoft to be spoken.' : 'Voices marked ✓ sound natural. Edge has free natural voices for Tamil and English (Pallavi, Valluvar, Neerja, Prabhat); online voices send the text to Microsoft or Google to be spoken.'}</p>
         </div>)}
-    </div>
+    </div>,
+    document.body,
   )
 }
 
