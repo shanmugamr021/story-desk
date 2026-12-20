@@ -529,6 +529,11 @@ export function BooksPage() {
   const [view, setView] = useState<'shelf' | 'list'>(() => localStorage.getItem('sd-books-view') === 'list' ? 'list' : 'shelf')
   const [finding, setFinding] = useState('')
   const [imp, setImp] = useState(false)
+  const keep = <T,>(k: string, d: T): T => { try { return { ...d, ...JSON.parse(localStorage.getItem(k) || '{}') } } catch { return d } }
+  const [sort, setSortRaw] = useState<{ by: string; dir: 'asc' | 'desc' }>(() => keep('sd-books-sort', { by: 'finished', dir: 'desc' as 'asc' | 'desc' }))
+  const [filt, setFiltRaw] = useState<{ author: string; rating: number; lang: string }>(() => keep('sd-books-filter', { author: '', rating: 0, lang: '' }))
+  const setSort = (s: typeof sort) => { setSortRaw(s); try { localStorage.setItem('sd-books-sort', JSON.stringify(s)) } catch { /* private mode */ } }
+  const setFilt = (f: typeof filt) => { setFiltRaw(f); try { localStorage.setItem('sd-books-filter', JSON.stringify(f)) } catch { /* private mode */ } }
   useEffect(() => { if (!edit) return; const f = (e: KeyboardEvent) => { if (e.key === 'Escape') setEdit(null) }; addEventListener('keydown', f); return () => removeEventListener('keydown', f) }, [edit])
   const load = () => listBooks().then(setList, e => setErr(msg(e)))
   useEffect(() => { load() }, [])
@@ -555,8 +560,19 @@ export function BooksPage() {
   const pickView = (v: 'shelf' | 'list') => { setView(v); try { localStorage.setItem('sd-books-view', v) } catch { /* private mode */ } }
   const all = list ?? []
   const count = (st: string) => all.filter(b => b.status === st).length
-  const shown = all.filter(b => (!status || b.status === status) && (!q || `${b.title} ${b.author} ${b.tags ?? ''}`.toLowerCase().includes(q.toLowerCase())))
-    .sort((a, b) => (a.status === 'reading' ? -1 : 0) - (b.status === 'reading' ? -1 : 0) || (b.finished ?? b.start ?? '').localeCompare(a.finished ?? a.start ?? '') || a.title.localeCompare(b.title))
+  const langOf = (b: Book) => b.lang || (isTamil(b.title) ? 'Tamil' : 'English')
+  const authors = useMemo(() => [...new Set(all.map(b => coverAuthor(b.author)).filter(Boolean))].sort((a, b) => a.localeCompare(b)), [all])
+  const langs = useMemo(() => [...new Set(all.map(langOf))].sort(), [all])
+  const sortFn = (a: Book, b: Book) => {
+    const v = (x: Book): string | number => sort.by === 'added' ? (x.addedAt ?? (x.start ? Date.parse(x.start) : x.at)) : sort.by === 'finished' ? (x.finished ?? '') : sort.by === 'title' ? coverTitle(x.title).toLowerCase() : sort.by === 'author' ? coverAuthor(x.author).toLowerCase() : sort.by === 'rating' ? (x.rating ?? 0) : sort.by === 'pages' ? (x.pages ?? 0) : 0
+    const A = v(a), B = v(b)
+    const empty = (z: string | number) => z === '' || z === 0
+    if (empty(A) !== empty(B)) return empty(A) ? 1 : -1 // books without the value go last either way
+    const c = typeof A === 'number' && typeof B === 'number' ? A - B : String(A).localeCompare(String(B))
+    return (sort.dir === 'asc' ? c : -c) || coverTitle(a.title).localeCompare(coverTitle(b.title))
+  }
+  const shown = all.filter(b => (!status || b.status === status) && (!q || `${b.title} ${b.author} ${b.tags ?? ''}`.toLowerCase().includes(q.toLowerCase()))
+    && (!filt.author || coverAuthor(b.author) === filt.author) && (!filt.rating || (b.rating ?? 0) >= filt.rating) && (!filt.lang || langOf(b) === filt.lang)).sort(sortFn)
   const save = async () => { if (!edit?.title.trim()) return; try { await saveBook({ ...edit, title: edit.title.trim(), at: Date.now() }); setEdit(null); load() } catch (e) { setErr(msg(e)) } }
   const stars = (r?: number) => r ? '★'.repeat(Math.round(r)) + '☆'.repeat(5 - Math.round(r)) : ''
   return (
@@ -572,6 +588,16 @@ export function BooksPage() {
         <span className="seg"><button aria-pressed={view === 'shelf'} onClick={() => pickView('shelf')}>Shelf</button><button aria-pressed={view === 'list'} onClick={() => pickView('list')}>List</button></span>
         <button className="btn" onClick={() => setImp(!imp)}>Import from Bookmory</button>
         <button className="btn primary" onClick={() => setEdit({ title: '', author: '', status: 'to read' })}>Add book</button></div>
+      <div className="row tight bookfilters">
+        <label className="inl">Sort<select value={sort.by} onChange={e => setSort({ by: e.target.value, dir: ['title', 'author'].includes(e.target.value) ? 'asc' : 'desc' })}>
+          {[['added', 'Date added'], ['finished', 'Date finished'], ['title', 'Title'], ['author', 'Author'], ['rating', 'Rating'], ['pages', 'Pages']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+        <button className="btn ghost sm" title="Change the order" onClick={() => setSort({ ...sort, dir: sort.dir === 'asc' ? 'desc' : 'asc' })}>{sort.dir === 'asc' ? '↑ Ascending' : '↓ Descending'}</button>
+        <select aria-label="Author" value={filt.author} onChange={e => setFilt({ ...filt, author: e.target.value })}><option value="">All authors</option>{authors.map(a => <option key={a} value={a}>{a}</option>)}</select>
+        <select aria-label="Rating" value={filt.rating} onChange={e => setFilt({ ...filt, rating: Number(e.target.value) })}><option value={0}>Any rating</option>{[3, 4, 4.5, 5].map(r => <option key={r} value={r}>{r === 5 ? '5 stars' : `${r} stars and up`}</option>)}</select>
+        <select aria-label="Language" value={filt.lang} onChange={e => setFilt({ ...filt, lang: e.target.value })}><option value="">All languages</option>{langs.map(l => <option key={l} value={l}>{l}</option>)}</select>
+        {(filt.author || filt.rating || filt.lang) ? <button className="link small" onClick={() => setFilt({ author: '', rating: 0, lang: '' })}>Clear filters</button> : null}
+        <span className="muted small">{shown.length} of {all.length}</span>
+      </div>
       {imp && <BookImport have={all} onDone={() => { load() }} onClose={() => setImp(false)} />}
       {finding && <p className="tiny muted">{finding} Covers come from Google Books and Open Library; books with none get a plain cover.</p>}
       <details className="coverkey small"><summary className="muted">Cover lookup key {coverKey() ? '· set in this browser' : '· not set'}</summary>

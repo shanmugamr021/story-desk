@@ -5,7 +5,7 @@ import { getDb } from './data'
 import type { Book } from './studio'
 
 type In = Partial<Omit<Book, 'id' | 'at' | 'cover' | 'coverFrom' | 'coverTried'>> & { title: string; author: string }
-export const FIELDS = ['status', 'start', 'finished', 'rating', 'pages', 'progress', 'tags'] as const
+export const FIELDS = ['status', 'start', 'finished', 'rating', 'pages', 'progress', 'tags', 'lang'] as const
 type Field = typeof FIELDS[number]
 export interface Plan { adds: In[]; updates: { book: Book; changes: Partial<Record<Field, [unknown, unknown]>> }[]; same: number; source: string }
 
@@ -37,7 +37,7 @@ export function parseBooks(text: string): In[] {
     const list: any[] = Array.isArray(j) ? j : Array.isArray(j.books) ? j.books : Array.isArray(j.records) ? j.records.filter((r: any) => r.kind === 'book') : []
     return list.filter(b => b?.title).map(b => clean({
       title: String(b.title).trim(), author: String(b.author ?? b.authors ?? b.sub ?? '').trim(), status: b.status ? String(b.status).toLowerCase() : undefined,
-      start: b.start, finished: b.finished ?? b.date, rating: num(b.rating), pages: num(b.pages ?? b.total), progress: num(b.progress), tags: b.tags,
+      start: b.start, finished: b.finished ?? b.date, rating: num(b.rating), pages: num(b.pages ?? b.total), progress: num(b.progress), tags: b.tags, lang: b.lang ?? b.language,
     }))
   }
   const rows = csvRows(t); const h = rows.shift()?.map(x => x.trim()) ?? []
@@ -55,6 +55,7 @@ export function parseBooks(text: string): In[] {
       title: col(r, 'Title'), author: col(r, 'Authors') || col(r, 'Author'), status, start: ymd(a), finished: status === 'finished' ? ymd(b) : undefined,
       rating: num(rating), pages, progress: status === 'finished' && pages ? pages : undefined,
       tags: col(r, 'Tags in use').split(/\s+/).map(x => x.replace(/^#/, '')).filter(Boolean).join(', ') || undefined,
+      lang: col(r, 'Language') || undefined,
     })
   }).filter(b => b.title)
 }
@@ -88,7 +89,7 @@ export async function applyImport(have: Book[], plan: Plan): Promise<string> {
     for (const [f, [, nv]] of Object.entries(u.changes)) patch[f] = nv
     await setDoc(doc(D(), 'books', u.book.id), patch, { merge: true })
   }
-  for (const a of plan.adds) await addDoc(collection(D(), 'books'), { ...a, status: a.status ?? 'to read', at: Date.now() })
+  for (const a of plan.adds) await addDoc(collection(D(), 'books'), { ...a, status: a.status ?? 'to read', at: Date.now(), addedAt: Date.now() })
   return v.id
 }
 export async function listBookVersions(): Promise<BookVersion[]> {

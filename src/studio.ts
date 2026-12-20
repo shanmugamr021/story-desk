@@ -157,14 +157,14 @@ export type ArtStyle = keyof typeof ART_STYLES
 
 // Books you read: moved here from Life Quest's Trackers.
 export const BOOK_STATUSES = ['to read', 'reading', 'finished', 'dropped']
-export interface Book { id: string; title: string; author: string; status: string; start?: string; finished?: string; rating?: number; pages?: number; progress?: number; tags?: string; notes?: string; at: number; cover?: string; coverFrom?: 'google' | 'openlibrary' | 'upload'; coverTried?: number }
+export interface Book { id: string; title: string; author: string; status: string; start?: string; finished?: string; rating?: number; pages?: number; progress?: number; tags?: string; notes?: string; at: number; addedAt?: number; lang?: string; cover?: string; coverFrom?: 'google' | 'openlibrary' | 'upload'; coverTried?: number }
 const books = () => collection(D(), 'books')
 export async function listBooks(): Promise<Book[]> {
   const s = await getDocs(books())
   return s.docs.map(d => ({ ...(d.data() as Omit<Book, 'id'>), id: d.id }))
 }
 export async function saveBook(b: Omit<Book, 'id'> & { id?: string }) {
-  const data = clean({ ...b, id: undefined, at: Date.now() })
+  const data = clean({ ...b, id: undefined, at: Date.now(), addedAt: b.addedAt ?? (b.id ? undefined : Date.now()) })
   if (b.id) await setDoc(doc(books(), b.id), data); else await addDoc(books(), data)
 }
 export async function deleteBook(id: string) { await deleteDoc(doc(books(), id)) }

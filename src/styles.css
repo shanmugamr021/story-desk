@@ -535,3 +535,7 @@ img.cover { display: block; object-fit: cover; background: var(--panel2) }
   .artpanel { position: fixed; inset: 0; z-index: 45; height: auto; border-radius: 0; overflow: auto }
 }
 @media (max-width: 820px) { .writer2 .ptitle, .reader h1 { font-size: 26px } }
+.bookfilters { gap: 8px; align-items: center }
+.bookfilters select { width: auto; max-width: 200px; padding: 6px 8px; font-size: 13.5px }
+label.inl { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 13px }
+@media (max-width: 820px) { .bookfilters select { max-width: 46vw } .bookfilters .btn { font-size: 12px } }

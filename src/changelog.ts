@@ -1,6 +1,11 @@
 // What changed in Story Desk, newest first. Add an entry with each release; the footer shows the top version.
 export interface Release { version: string; date: string; title: string; items: string[] }
 export const RELEASES: Release[] = [
+  { version: '1.16', date: '2026-12-20', title: 'Sort and filter books; phone layout', items: [
+    'Sort books by date added, date finished, title, author, rating or pages, ascending or descending.',
+    'Filter by author, rating and language, beside the status chips and search. Story Desk remembers your last choice.',
+    'Story Desk fits a phone: links in a second row, full-screen chat, a smaller shelf and popups that slide up.',
+  ] },
   { version: '1.15', date: '2026-12-20', title: 'Catch me up', items: [
     'Each story opens with Catch me up: the story so far, where each person stands, open threads, where you left off and the next step. Claude writes it on request and with every Sync story.',
     'It also lists what changed since your last visit.',
