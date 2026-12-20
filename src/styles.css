@@ -158,3 +158,6 @@ textarea.cell.ta { font-family: 'Noto Serif Tamil', var(--serif); line-height: 1
 .trpanel p{margin:.2em 0 .5em}
 .trpanel .row{flex-wrap:wrap;gap:8px}
 textarea.trbox{width:100%;min-height:90px;margin-top:8px;font:14px/1.4 ui-monospace,monospace;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px}
+.badge{font:600 12px var(--sans);padding:3px 9px;border-radius:20px;border:1px solid var(--line);margin-left:auto;margin-right:10px}
+.badge.ok{color:#8fd6a8;border-color:#3f7a55}
+.badge.warn{color:#f0b37e;border-color:#8a5a30}

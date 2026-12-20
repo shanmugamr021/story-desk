@@ -12,6 +12,8 @@ const waiters = new Map<string, Waiter>()
 const subs = new Set<() => void>()
 
 export const claudeLinked = () => !!link && !link.win.closed
+/** This tab was opened by the translator page. Such a tab can't open claude.ai itself (the browser blocks it), so it relies on the link. */
+export const openedByTranslator = () => window.name === 'story-desk-linked'
 export const onLinkChange = (f: () => void) => { subs.add(f); return () => { subs.delete(f) } }
 
 addEventListener('message', e => {

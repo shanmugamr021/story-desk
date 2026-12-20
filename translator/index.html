@@ -65,7 +65,7 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
 
 <section class="step" style="margin-top:16px">
 <h2>Or link Story Desk to this page</h2>
-<p class="small mute">Open Story Desk from here, keep this tab open, and Story Desk's translate buttons fill the Tamil or English by themselves. No copy and paste.</p>
+<p class="small mute">Open Story Desk from here and keep this tab open (don't reload it). Story Desk's translate buttons then fill the Tamil or English by themselves. No copy and paste.</p>
 <div class="bar"><button id="link" class="main">Open Story Desk linked to Claude</button><span id="linkstate" class="small"></span></div>
 </section>
 
@@ -209,7 +209,7 @@ addEventListener('message', e => {
   if (e.origin !== SD || !e.source) return
   const d = e.data || {}
   const reply = msg => { try { e.source.postMessage(msg, SD) } catch {} }
-  if (d.format === 'story-desk-hello') { reply({ format: 'claude-translator-ready', ok: !!sample }); linkState.textContent = 'Story Desk is linked. Keep this tab open.'; return }
+  if (d.format === 'story-desk-hello') { reply({ format: 'claude-translator-ready', ok: !!sample }); linkState.textContent = 'Story Desk is linked. Keep this tab open and don\'t reload it, or the link breaks.'; return }
   if (d.format !== 'story-desk-translate' || !Array.isArray(d.rows)) return
   const rows = d.rows.filter(r => r && r.id && String(r.text || '').trim()).slice(0, 400)
   queue = queue.then(async () => {

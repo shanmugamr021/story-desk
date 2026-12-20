@@ -7,7 +7,7 @@ import { listVersions, partText, savePart, setArchived, type Part, type Story, t
 import { msg } from './Library'
 import { emptyRow, emptyScene, isTamilPara, rid, ROW_TYPES, rowWords, sceneWords, scenesText, scenesWords, textToScenes, type Row, type RowType, type Scene } from './scenes'
 import { translatorUrl } from './config'
-import { claudeLinked, onLinkChange, translateViaClaude } from './claudeLink'
+import { claudeLinked, openedByTranslator, translateViaClaude } from './claudeLink'
 import { diff, download, fmtTime, safeName } from './util'
 
 type Tab = 'write' | 'read' | 'versions'
@@ -26,8 +26,6 @@ export function ChapterView({ story, part, sceneId, onSaved }: { story: Story; p
   const [scenes, setScenes] = useState<Scene[]>(() => scenesOf(part))
   const [lang, setLang] = useState<Lang>(() => (localStorage.getItem('sd-lang') as Lang) || 'both')
   const [tr, setTr] = useState<{ sceneId: string; count: number; copied: boolean; paste: boolean; text: string; note: string; auto?: boolean } | null>(null)
-  const [linked, setLinked] = useState(claudeLinked)
-  useEffect(() => onLinkChange(() => setLinked(claudeLinked())), [])
   const scenesRef = useRef(scenes); scenesRef.current = scenes
   const [saving, setSaving] = useState(false)
   const [err, setErr] = useState('')
@@ -90,6 +88,10 @@ export function ChapterView({ story, part, sceneId, onSaved }: { story: Story; p
         .then(rows => applyRows(rows), e => setTr(x => x && { ...x, note: msg(e) }))
       return
     }
+    if (openedByTranslator()) {
+      setErr('This tab has lost its link to the Claude translator, because the translator tab was closed or reloaded. Close this tab, open the Claude translator again, and press "Open Story Desk linked to Claude". Your unsaved changes here stay until you close the tab, so save first.')
+      return
+    }
     navigator.clipboard.writeText(payload).then(() => setTr({ ...base, copied: true }), () => setTr({ ...base, copied: false, text: payload }))
   }
   const trMissing = (scene: Scene) => sendToClaude(scene, scene.rows
@@ -134,7 +136,6 @@ export function ChapterView({ story, part, sceneId, onSaved }: { story: Story; p
       <div className="tabs" role="tablist">
         {(['write', 'read', 'versions'] as Tab[]).map(t => <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{t === 'write' ? 'Write' : t === 'read' ? 'Read' : 'Versions'}</button>)}
         <span className="grow" />
-        {linked && <span className="muted small" title="Translate buttons send paragraphs to the Claude translator tab">Claude linked</span>}
         <div className="seg" role="group" aria-label="Languages shown">
           {(['both', 'en', 'ta'] as Lang[]).map(l => <button key={l} className={lang === l ? 'on' : ''} onClick={() => setLang(l)}>{l === 'both' ? 'Both' : l === 'en' ? 'English' : 'தமிழ்'}</button>)}
         </div>

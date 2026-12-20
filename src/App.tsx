@@ -5,6 +5,7 @@ import { configured } from './config'
 import { signIn, signOutNow, watchUser } from './data'
 import { Library } from './Library'
 import { StoryPage } from './StoryPage'
+import { claudeLinked, onLinkChange, openedByTranslator } from './claudeLink'
 
 /** #/ is the library, #/s/<story> a story, #/s/<story>/<part> a part of it, #/s/<story>/<part>/<scene> a scene in a chapter. */
 function useRoute() {
@@ -45,9 +46,19 @@ function Shell({ user, children }: { user?: User; children: React.ReactNode }) {
     <>
       <header className="top">
         <a href="#/" className="brand"><span className="logo" aria-hidden>✒</span> Story Desk</a>
+        <ClaudeBadge />
         {user && <span className="who">{user.displayName ?? user.email}<button className="btn ghost sm" onClick={() => signOutNow()}>Sign out</button></span>}
       </header>
       <main>{children}</main>
     </>
   )
+}
+
+/** Shows whether translate buttons go straight to the Claude translator tab. */
+function ClaudeBadge() {
+  const [, tick] = useState(0)
+  useEffect(() => { const off = onLinkChange(() => tick(n => n + 1)); const t = setInterval(() => tick(n => n + 1), 3000); return () => { off(); clearInterval(t) } }, [])
+  if (claudeLinked()) return <span className="badge ok" title="Translate buttons send paragraphs to the Claude translator tab">Claude linked</span>
+  if (openedByTranslator()) return <span className="badge warn" title="The Claude translator tab was closed or reloaded">Claude link lost</span>
+  return null
 }
