@@ -1,11 +1,12 @@
 // A chapter: its scenes in order, each scene a list of rows with English beside Tamil.
 // Modelled on AI Director Studio's manuscript editor: per-row type, EN→த and த→EN, translate missing rows, versions.
+// Translation goes through Claude: rows are copied to the clipboard for the translator page, and its answer is pasted back.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { go } from './App'
 import { listVersions, partText, savePart, setArchived, type Part, type Story, type Version } from './data'
 import { msg } from './Library'
 import { emptyRow, emptyScene, isTamilPara, rid, ROW_TYPES, rowWords, sceneWords, scenesText, scenesWords, textToScenes, type Row, type RowType, type Scene } from './scenes'
-import { translate } from './translate'
+import { translatorUrl } from './config'
 import { diff, download, fmtTime, safeName } from './util'
 
 type Tab = 'write' | 'read' | 'versions'
@@ -23,7 +24,7 @@ export function ChapterView({ story, part, sceneId, onSaved }: { story: Story; p
   const [title, setTitle] = useState(part.title)
   const [scenes, setScenes] = useState<Scene[]>(() => scenesOf(part))
   const [lang, setLang] = useState<Lang>(() => (localStorage.getItem('sd-lang') as Lang) || 'both')
-  const [busy, setBusy] = useState<Set<string>>(new Set())
+  const [tr, setTr] = useState<{ sceneId: string; count: number; copied: boolean; paste: boolean; text: string; note: string } | null>(null)
   const [saving, setSaving] = useState(false)
   const [err, setErr] = useState('')
   const base = useMemo(() => JSON.stringify(scenesOf(saved)), [saved])
@@ -72,17 +73,34 @@ export function ChapterView({ story, part, sceneId, onSaved }: { story: Story; p
     const c = [...l]; c.splice(i, 2, { ...l[i], rows: [...l[i].rows, ...l[i + 1].rows] }); return c
   })
 
-  const tr = async (scene: Scene, r: Row, from: 'en' | 'ta') => {
-    setBusy(b => new Set(b).add(r.id)); setErr('')
-    try {
-      const out = await translate(from === 'en' ? r.en : r.ta, from, r.type, `Story: ${story.title}\nChapter: ${title}\nScene: ${scene.title}`)
-      setScenes(l => l.map(s => s.id !== scene.id ? s : { ...s, rows: s.rows.map(x => x.id === r.id ? { ...x, ...(from === 'en' ? { ta: out.ta } : { en: out.en }) } : x) }))
-    } catch (e) { setErr(msg(e)); throw e } finally { setBusy(b => { const n = new Set(b); n.delete(r.id); return n }) }
+  /** Copies the rows to translate as JSON for the Claude translator page. */
+  const sendToClaude = (scene: Scene, rows: { r: Row; from: 'en' | 'ta' }[]) => {
+    setErr('')
+    if (!rows.length) { setErr('Every paragraph in this scene already has both English and Tamil.'); return }
+    const payload = JSON.stringify({ format: 'story-desk-translate', story: story.title, chapter: title, scene: scene.title, sceneId: scene.id,
+      rows: rows.map(({ r, from }) => ({ id: r.id, type: r.type, from, text: from === 'en' ? r.en : r.ta })) })
+    const base = { sceneId: scene.id, count: rows.length, paste: false, text: '', note: '' }
+    navigator.clipboard.writeText(payload).then(() => setTr({ ...base, copied: true }), () => setTr({ ...base, copied: false, text: payload }))
   }
-  const trMissing = async (scene: Scene) => {
-    const todo = scene.rows.filter(r => (r.en.trim() && !r.ta.trim()) || (r.ta.trim() && !r.en.trim()))
-    if (!todo.length) { setErr('Every row in this scene already has both languages.'); return }
-    for (const r of todo) { try { await tr(scene, r, r.en.trim() ? 'en' : 'ta') } catch { break } }
+  const trMissing = (scene: Scene) => sendToClaude(scene, scene.rows
+    .filter(r => (r.en.trim() && !r.ta.trim()) || (r.ta.trim() && !r.en.trim()))
+    .map(r => ({ r, from: r.en.trim() ? 'en' as const : 'ta' as const })))
+  /** Puts the translator's answer into the matching paragraphs, by their ids. */
+  const applyTranslations = (raw: string) => {
+    let j: { format?: string; rows?: { id?: string; en?: string; ta?: string }[] }
+    try { j = JSON.parse(raw.trim()) } catch { setTr(t => t && { ...t, paste: true, note: 'That is not the translator\'s answer. Press Copy on the translator page, then try again.' }); return }
+    if (j?.format !== 'story-desk-translated' || !Array.isArray(j.rows)) { setTr(t => t && { ...t, paste: true, note: 'That is not the translator\'s answer. Press Copy on the translator page, then try again.' }); return }
+    const got = new Map(j.rows.filter(x => x && x.id).map(x => [String(x.id), x]))
+    const n = scenes.reduce((k, s) => k + s.rows.filter(r => got.has(r.id)).length, 0)
+    setScenes(l => l.map(s => ({ ...s, rows: s.rows.map(r => {
+      const x = got.get(r.id); if (!x) return r
+      return { ...r, ...(typeof x.en === 'string' && x.en.trim() ? { en: x.en.trim() } : {}), ...(typeof x.ta === 'string' && x.ta.trim() ? { ta: x.ta.trim() } : {}) }
+    }) })))
+    setTr(t => t && { ...t, paste: false, text: '', note: n ? `Filled ${n} paragraph${n > 1 ? 's' : ''}. Check them, then Save chapter.` : 'None of those paragraphs are in this chapter. Copy the answer for this scene and try again.' })
+  }
+  const pasteTranslations = () => {
+    if (!navigator.clipboard?.readText) { setTr(t => t && { ...t, paste: true, note: '' }); return }
+    navigator.clipboard.readText().then(applyTranslations, () => setTr(t => t && { ...t, paste: true, note: '' }))
   }
 
   const exp = (how: 'txt' | 'doc', l: Lang) => {
@@ -118,19 +136,32 @@ export function ChapterView({ story, part, sceneId, onSaved }: { story: Story; p
               <header className="scene-h">
                 <input className="stitle" value={s.title} onChange={e => setScene(s.id, x => ({ ...x, title: e.target.value }))} aria-label="Scene title" lang={isTamilPara(s.title) ? 'ta' : undefined} />
                 <span className="muted small">{sceneWords(s).toLocaleString()} words</span>
-                <button className="btn sm" title="Translate every row that has only one language" onClick={() => trMissing(s)} disabled={s.rows.some(r => busy.has(r.id))}>Translate missing</button>
+                <button className="btn sm" title="Copy every paragraph that has only one language, for Claude to translate" onClick={() => trMissing(s)}>Translate with Claude</button>
                 <button className="icon" title="Move scene up" onClick={() => moveScene(s.id, -1)} disabled={si === 0}>↑</button>
                 <button className="icon" title="Move scene down" onClick={() => moveScene(s.id, 1)} disabled={si === scenes.length - 1}>↓</button>
                 {si < scenes.length - 1 && <button className="icon" title="Join with the next scene" onClick={() => joinNext(s.id)}>⤓</button>}
                 <button className="icon danger" title="Remove scene" onClick={() => removeScene(s.id)}>✕</button>
               </header>
+              {tr?.sceneId === s.id && (
+                <div className="trpanel">
+                  <p>{tr.copied ? `Copied ${tr.count} paragraph${tr.count > 1 ? 's' : ''} for Claude.` : `Your browser didn't let me copy. Select the box below and copy it.`} Open the translator, paste, press Translate, then Copy. Come back here and press Paste translations.</p>
+                  {!tr.copied && tr.text && <textarea className="trbox" readOnly value={tr.text} onFocus={e => e.currentTarget.select()} />}
+                  <div className="row">
+                    <a className="btn primary sm" href={translatorUrl} target="_blank" rel="noopener">Open the Claude translator</a>
+                    <button className="btn sm" onClick={pasteTranslations}>Paste translations</button>
+                    <button className="btn ghost sm" onClick={() => setTr(null)}>Close</button>
+                  </div>
+                  {tr.paste && <textarea className="trbox" placeholder="Paste the translator's answer here" onChange={e => e.target.value.trim() && applyTranslations(e.target.value)} />}
+                  {tr.note && <p className="muted small">{tr.note}</p>}
+                </div>
+              )}
               <div className="cols-h" aria-hidden>{showEn && <span>English</span>}{showTa && <span lang="ta">தமிழ்</span>}</div>
               {s.rows.map((r, ri) => (
                 <div key={r.id} className={`row2 t-${r.type}`} data-row={r.id}>
                   <div className="row-tools">
                     <select value={r.type} onChange={e => setRow(s.id, { ...r, type: e.target.value as RowType })} aria-label="Kind of paragraph">{ROW_TYPES.map(t => <option key={t}>{t}</option>)}</select>
-                    <button className="tool" title="Translate English to Tamil" disabled={busy.has(r.id) || !r.en.trim()} onClick={() => tr(s, r, 'en').catch(() => {})}>{busy.has(r.id) ? '…' : 'EN→த'}</button>
-                    <button className="tool" title="Translate Tamil to English" disabled={busy.has(r.id) || !r.ta.trim()} onClick={() => tr(s, r, 'ta').catch(() => {})}>{busy.has(r.id) ? '…' : 'த→EN'}</button>
+                    <button className="tool" title="Translate this English paragraph to Tamil with Claude" disabled={!r.en.trim()} onClick={() => sendToClaude(s, [{ r, from: 'en' }])}>EN→த</button>
+                    <button className="tool" title="Translate this Tamil paragraph to English with Claude" disabled={!r.ta.trim()} onClick={() => sendToClaude(s, [{ r, from: 'ta' }])}>த→EN</button>
                     <button className="tool" title="Add a paragraph below" onClick={() => addRowAfter(s.id, r.id, r.type)}>＋</button>
                     {ri > 0 && <button className="tool" title="Start a new scene from this paragraph" onClick={() => splitAt(s.id, r.id)}>✂</button>}
                     <button className="tool" title="Delete this paragraph" onClick={() => removeRow(s.id, r.id)}>✕</button>

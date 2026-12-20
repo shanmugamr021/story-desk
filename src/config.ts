@@ -9,3 +9,5 @@ export const firebaseConfig = {
   appId: '1:435762825248:web:f2ba40a410126a14a01445',
 }
 export const configured = Boolean(firebaseConfig.apiKey && firebaseConfig.projectId)
+/** Shan's Claude translator page (a private Claude artifact). Story Desk copies rows to the clipboard; the page translates them with Claude. */
+export const translatorUrl = 'https://claude.ai/artifact/27pVuu9gG5p7RinNHZGDPm'

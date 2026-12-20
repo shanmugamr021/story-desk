@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Story Desk translator</title>
+<meta name="claude:search" content="A small tool that translates story paragraphs between English and Tamil with Claude. You paste the rows copied from the Story Desk writing app, press Translate, check the pairs side by side, and copy the result back. It also translates any plain text you paste. A two-column English and Tamil translation desk.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+Tamil:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbf7f0,#17130f);--ink:light-dark(#221c16,#f1e9de);--mute:light-dark(#6d6256,#b3a698);--card:light-dark(#fff,#221c17);--line:light-dark(#e6dccd,#3a3129);--acc:light-dark(#9c2f1f,#f08a6e);--acc2:light-dark(#1f5f5b,#7cc7bf)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Source Serif 4",Georgia,serif;overflow-x:clip}
+main{max-width:1100px;margin:0 auto;padding:24px 16px 60px}
+h1{font-size:clamp(30px,5vw,44px);line-height:1.05;margin:0 0 6px;font-weight:700}
+h1 span{font-family:"Noto Serif Tamil",serif;color:var(--acc);font-weight:600}
+p{margin:.3em 0}.mute{color:var(--mute)}.small{font-size:14px}
+[lang=ta],.ta{font-family:"Noto Serif Tamil","Source Serif 4",serif}
+textarea{width:100%;font:16px/1.5 inherit;font-family:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;resize:vertical}
+textarea:focus,button:focus-visible,select:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}
+button{font:inherit;font-size:16px;min-height:44px;padding:0 18px;border-radius:22px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.main{background:var(--acc);border-color:var(--acc);color:light-dark(#fff,#1b0f0a);font-weight:700}
+button:disabled{opacity:.5;cursor:default}
+label{display:flex;gap:8px;align-items:center;min-height:44px}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:20px}
+.step{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.step h2{font-size:20px;margin:0 0 4px}
+.pairs{margin-top:20px;display:grid;gap:10px}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.pair .k{grid-column:1/-1;font-size:13px;color:var(--mute)}
+.pair .new{border-left:3px solid var(--acc2);padding-left:10px}
+.pair div{white-space:pre-wrap}
+#status{min-height:1.5em}
+.err{color:var(--acc)}
+@media(max-width:760px){.grid,.pair{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<main>
+<h1>Story Desk translator <span>மொழிபெயர்ப்பு</span></h1>
+<p class="mute">English ⇄ Tamil with Claude, on your own Claude plan. Nothing is saved here.</p>
+
+<div class="grid">
+<section class="step">
+<h2>1. Paste</h2>
+<p class="small mute">In Story Desk, press <b>Translate with Claude</b> on a scene, then paste here. Any plain English or Tamil text works too.</p>
+<textarea id="src" rows="10" placeholder="Paste here"></textarea>
+<div class="bar">
+<button id="go" class="main">Translate</button>
+<button id="stop" hidden>Stop</button>
+<label><input type="checkbox" id="careful"> Careful (slower, best Tamil)</label>
+</div>
+<p id="status" class="small"></p>
+</section>
+<section class="step">
+<h2>2. Copy back</h2>
+<p class="small mute">Copy this, go back to Story Desk and press <b>Paste translations</b> on the same scene.</p>
+<textarea id="out" rows="10" readonly placeholder="The translation shows here"></textarea>
+<div class="bar"><button id="copy" disabled>Copy</button><span id="copied" class="small mute"></span></div>
+</section>
+</div>
+
+<div id="pairs" class="pairs"></div>
+</main>
+
+<script>
+{
+const $ = id => document.getElementById(id)
+const src = $('src'), out = $('out'), go = $('go'), stop = $('stop'), status = $('status'), copyBtn = $('copy'), pairs = $('pairs')
+const isTa = s => (s.match(/[\u0B80-\u0BFF]/g) || []).length > (s.match(/[A-Za-z]/g) || []).length
+let sample = null, ctl = null
+const setStatus = (t, bad) => { status.textContent = t; status.className = 'small' + (bad ? ' err' : '') }
+
+claude.use('sample').then(s => {
+  sample = s
+  if (!s) { go.disabled = true; setStatus('Claude is not available in this view. Open this page in Claude to translate.', true) }
+})
+
+const RULES = `You translate a Tamil novelist's own manuscript between English and Tamil.
+- Translate each line into the other language. Keep the meaning, tone, mood and the speaker's voice.
+- Do not add, drop, explain or summarise anything. Keep line breaks inside a line.
+- Write natural literary Tamil, the way a good Tamil novelist writes, not word for word. Dialogue reads as natural spoken Tamil when the English is casual.
+- Keep names as names. In Tamil script: Shanmathi is ஷண்மதி, Thanjai Prakash is தஞ்சை ப்ரகாஷ்.
+- When going from Tamil to English, write clear, warm literary English.`
+
+function parse(text) {
+  const t = text.trim()
+  try {
+    const j = JSON.parse(t)
+    if (j && j.format === 'story-desk-translate' && Array.isArray(j.rows)) return { kind: 'rows', meta: j, rows: j.rows.filter(r => r && r.id && String(r.text || '').trim()) }
+  } catch {}
+  return { kind: 'text', text: t }
+}
+
+function batches(rows) {
+  const out = []; let cur = [], size = 0
+  for (const r of rows) {
+    const n = String(r.text).length
+    if (cur.length && (cur.length >= 20 || size + n > 7000)) { out.push(cur); cur = []; size = 0 }
+    cur.push(r); size += n
+  }
+  if (cur.length) out.push(cur)
+  return out
+}
+
+const errText = e => {
+  const c = e && e.code
+  if (c === 'not_granted' || c === 'sampling_disabled') return 'Claude was not allowed for this page.'
+  if (c === 'rate_limited') return 'Claude is busy or your usage limit is reached. Try again a little later.'
+  if (c === 'invalid_json') return 'Claude\'s answer could not be read. Press Translate to try again.'
+  if (c === 'prompt_too_large') return 'That is too much at once. Translate one scene at a time.'
+  return 'The translation stopped. Press Translate to try again.'
+}
+
+function showPairs(list) {
+  pairs.innerHTML = ''
+  for (const p of list) {
+    const d = document.createElement('div'); d.className = 'pair'
+    const k = document.createElement('div'); k.className = 'k'; k.textContent = p.kind || ''
+    const en = document.createElement('div'), ta = document.createElement('div')
+    ta.lang = 'ta'
+    en.textContent = p.en; ta.textContent = p.ta
+    ;(p.from === 'en' ? ta : en).className = 'new'
+    if (p.kind) d.append(k)
+    d.append(en, ta); pairs.append(d)
+  }
+}
+
+go.onclick = async () => {
+  if (!sample) return
+  const input = parse(src.value)
+  if (input.kind === 'text' && !input.text) { setStatus('Paste something first.', true); return }
+  if (input.kind === 'rows' && !input.rows.length) { setStatus('Those rows have nothing to translate.', true); return }
+  ctl = new AbortController(); go.disabled = true; stop.hidden = false; copyBtn.disabled = true; out.value = ''; pairs.innerHTML = ''
+  const opts = { modelTier: $('careful').checked ? 'complex' : 'default', signal: ctl.signal }
+  try {
+    if (input.kind === 'text') {
+      const from = isTa(input.text) ? 'ta' : 'en'
+      setStatus('Translating… Claude thinks first, so the words take a little while to start.')
+      const { text } = await sample(`${RULES}\n\nTranslate this ${from === 'en' ? 'English into Tamil' : 'Tamil into English'}. Reply with only the translation.\n\n${input.text}`,
+        { ...opts, onText: u => { out.value = u.text } })
+      out.value = text.trim()
+      showPairs([{ from, en: from === 'en' ? input.text : out.value, ta: from === 'ta' ? input.text : out.value }])
+      setStatus('Done. Copy it with the Copy button.')
+    } else {
+      const m = input.meta, done = [], bs = batches(input.rows)
+      for (let i = 0; i < bs.length; i++) {
+        setStatus(`Translating ${done.length + 1} to ${done.length + bs[i].length} of ${input.rows.length} paragraphs…`)
+        const lines = bs[i].map(r => ({ id: String(r.id), kind: r.type || 'narration', from: r.from === 'ta' ? 'Tamil' : 'English', text: String(r.text) }))
+        const res = await sample.json(`${RULES}
+
+Story: ${m.story || ''}
+Chapter: ${m.chapter || ''}
+Scene: ${m.scene || ''}
+
+Lines to translate (JSON):
+${JSON.stringify(lines)}
+
+Reply with only a JSON array with one object per line, same ids and order: [{"id":"…","text":"<translation>"}]`, opts)
+        const got = new Map((Array.isArray(res) ? res : []).filter(x => x && x.id != null).map(x => [String(x.id), String(x.text || '').trim()]))
+        for (const r of bs[i]) {
+          const t = got.get(String(r.id)); if (!t) continue
+          done.push(r.from === 'ta' ? { id: r.id, en: t } : { id: r.id, ta: t })
+        }
+        showPairs(done.map(d => { const r = input.rows.find(x => x.id === d.id); return { kind: r.type, from: r.from, en: d.en ?? r.text, ta: d.ta ?? r.text } }))
+        out.value = JSON.stringify({ format: 'story-desk-translated', story: m.story, chapter: m.chapter, scene: m.scene, sceneId: m.sceneId, rows: done })
+      }
+      const missed = input.rows.length - done.length
+      setStatus(missed ? `Done, but ${missed} paragraph${missed > 1 ? 's were' : ' was'} left out. Press Translate again for the rest.` : `Done: ${done.length} paragraphs. Press Copy, then Paste translations in Story Desk.`, !!missed)
+    }
+  } catch (e) {
+    if (e && e.code === 'cancelled') setStatus(out.value ? 'Stopped. What is shown can still be copied.' : 'Stopped.')
+    else setStatus(errText(e), true)
+  } finally {
+    go.disabled = false; stop.hidden = true; copyBtn.disabled = !out.value; ctl = null
+  }
+}
+stop.onclick = () => ctl && ctl.abort()
+copyBtn.onclick = () => {
+  navigator.clipboard.writeText(out.value).then(() => { $('copied').textContent = 'Copied.' },
+    () => { out.focus(); out.select(); $('copied').textContent = 'Select all and copy it by hand.' })
+}
+src.addEventListener('input', () => { $('copied').textContent = '' })
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
