@@ -5,7 +5,7 @@
   --topbar: rgba(255,255,255,.86); --placeholder: #a8b0bb; --shadow: 0 12px 32px rgba(15,23,42,.12); --shadow-sm: 0 2px 8px rgba(15,23,42,.06);
   --sans: Inter, 'Noto Sans Tamil', system-ui, sans-serif; --serif: Literata, 'Noto Serif Tamil', Georgia, serif;
   --ease: cubic-bezier(.2,.8,.2,1);
-  color-scheme: light;
+  color-scheme: only light;
 }
 [data-theme="dark"] {
   --bg: #121417; --panel: #1a1d21; --panel2: #22262b; --line: #2e333a; --text: #e8eaed; --muted: #9aa3ad;
@@ -20,14 +20,14 @@
   --add: #e4f2e7; --del: #f8e1dc; --warn-bg: #f5ede0; --warn-line: #d9a648; --warn-text: #7a4b08; --hover: rgba(0,0,0,.04);
   --topbar: rgba(232,231,228,.88); --placeholder: #9a958d; --shadow: 0 14px 34px rgba(18,18,18,.14); --shadow-sm: 0 2px 6px rgba(18,18,18,.08);
   --display: 'Archivo', Inter, sans-serif;
-  color-scheme: light;
+  color-scheme: only light;
 }
 [data-theme="paper"] {
   --bg: #f4eddc; --panel: #fbf7ec; --panel2: #efe6d0; --line: #e0d4b8; --text: #3a2e22; --muted: #7a6a55;
   --accent: #8e2f2f; --accent2: #7a2626; --on-accent: #fff8ee; --soft: #f3dfd2; --danger: #a12a2a; --ok: #3f6b2f;
   --add: #e6efd8; --del: #f3dcd3; --warn-bg: #f7ebcd; --warn-line: #cfa75a; --warn-text: #74511a; --hover: rgba(58,46,34,.04);
   --topbar: rgba(244,237,220,.9); --placeholder: #b3a58c; --shadow: 0 12px 30px rgba(58,46,34,.14); --shadow-sm: 0 2px 6px rgba(58,46,34,.08);
-  color-scheme: light;
+  color-scheme: only light;
 }
 [data-theme="ink"] {
   --bg: #14110f; --panel: #1d1916; --panel2: #26211d; --line: #3a322b; --text: #efe7dc; --muted: #a8998a;
