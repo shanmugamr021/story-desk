@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { go } from './App'
 import { listVersions, partText, savePart, setArchived, type Part, type Story, type Version } from './data'
 import { msg } from './Library'
-import { emptyRow, emptyScene, isTamilPara, rid, ROW_TYPES, rowWords, sceneWords, scenesText, scenesWords, textToScenes, type Row, type RowType, type Scene } from './scenes'
+import { emptyRow, emptyScene, isTamilPara, rid, ROW_TYPES, rowWords, sceneWords, scenesText, scenesWords, textToScenes, unwrap, type Row, type RowType, type Scene } from './scenes'
 import { translatorUrl } from './config'
 import { claudeLinked, openedByTranslator, translateViaClaude } from './claudeLink'
 import { diff, download, fmtTime, safeName } from './util'
@@ -14,7 +14,9 @@ type Tab = 'write' | 'read' | 'versions'
 type Lang = 'both' | 'en' | 'ta'
 
 /** Parts saved before scenes existed get their scenes from their text the first time they open. */
-export const scenesOf = (p: Part): Scene[] => p.scenes?.length ? p.scenes : textToScenes(p.text, p.title)
+export const scenesOf = (p: Part): Scene[] => p.scenes?.length
+  ? p.scenes.map(s => ({ ...s, rows: s.rows.map(r => ({ ...r, en: unwrap(r.en), ta: unwrap(r.ta) })) }))
+  : textToScenes(p.text, p.title)
 
 export const dirtyRef = { current: false }
 export const leaveOk = () => !dirtyRef.current || confirm('Discard unsaved changes?')
@@ -27,10 +29,15 @@ export function ChapterView({ story, part, sceneId, onSaved }: { story: Story; p
   const [lang, setLang] = useState<Lang>(() => (localStorage.getItem('sd-lang') as Lang) || 'both')
   const [tr, setTr] = useState<{ sceneId: string; count: number; copied: boolean; paste: boolean; text: string; note: string; auto?: boolean } | null>(null)
   const scenesRef = useRef(scenes); scenesRef.current = scenes
+  const [folded, setFolded] = useState<Set<string>>(new Set())
+  const fold = (id: string) => setFolded(f => { const n = new Set(f); if (n.has(id)) n.delete(id); else n.add(id); return n })
+  const [noteOff, setNoteOff] = useState(false)
+  const [focus, setFocus] = useState(false)
+  useEffect(() => { document.body.classList.toggle('sd-focus', focus); return () => document.body.classList.remove('sd-focus') }, [focus])
   const [saving, setSaving] = useState(false)
   const [err, setErr] = useState('')
   const base = useMemo(() => JSON.stringify(scenesOf(saved)), [saved])
-  const dirty = title !== saved.title || JSON.stringify(scenes) !== base || !saved.scenes?.length
+  const dirty = title !== saved.title || JSON.stringify(scenes) !== base || !saved.scenes?.length || base !== JSON.stringify(saved.scenes)
   useEffect(() => { dirtyRef.current = dirty && !!saved.scenes?.length }, [dirty, saved.scenes])
   useEffect(() => () => { dirtyRef.current = false }, [])
   useEffect(() => { localStorage.setItem('sd-lang', lang) }, [lang])
@@ -136,6 +143,7 @@ export function ChapterView({ story, part, sceneId, onSaved }: { story: Story; p
       <div className="tabs" role="tablist">
         {(['write', 'read', 'versions'] as Tab[]).map(t => <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{t === 'write' ? 'Write' : t === 'read' ? 'Read' : 'Versions'}</button>)}
         <span className="grow" />
+        <button className={`tool wide ${focus ? 'on' : ''}`} title="Hide everything but the page" onClick={() => setFocus(!focus)}>{focus ? 'Exit focus' : 'Focus'}</button>
         <div className="seg" role="group" aria-label="Languages shown">
           {(['both', 'en', 'ta'] as Lang[]).map(l => <button key={l} className={lang === l ? 'on' : ''} onClick={() => setLang(l)}>{l === 'both' ? 'Both' : l === 'en' ? 'English' : 'தமிழ்'}</button>)}
         </div>
@@ -145,17 +153,21 @@ export function ChapterView({ story, part, sceneId, onSaved }: { story: Story; p
       {tab === 'write' && (
         <div className={`writer2 cols-${lang}`}>
           <input className="ptitle" value={title} onChange={e => setTitle(e.target.value)} aria-label="Chapter title" lang={isTamilPara(title) ? 'ta' : undefined} />
-          {!saved.scenes?.length && <p className="note">This chapter was split into scenes and paragraphs from its text. Check it, then Save to keep this layout.</p>}
+          {!saved.scenes?.length && !noteOff && <p className="note slim">Split into scenes and paragraphs from the old text. Save to keep this layout. <button className="link" onClick={() => setNoteOff(true)}>Hide</button></p>}
+          {saved.scenes?.length && base !== JSON.stringify(saved.scenes) && !noteOff ? <p className="note slim">I joined lines that were broken in the middle of sentences. Save to keep it. <button className="link" onClick={() => setNoteOff(true)}>Hide</button></p> : null}
           {scenes.map((s, si) => (
-            <section key={s.id} id={'scene-' + s.id} className="scene">
+            <section key={s.id} id={'scene-' + s.id} className={`scene ${folded.has(s.id) ? 'folded' : ''}`}>
               <header className="scene-h">
+                <button className="fold" title={folded.has(s.id) ? 'Show this scene' : 'Fold this scene'} aria-expanded={!folded.has(s.id)} onClick={() => fold(s.id)}>{folded.has(s.id) ? '▸' : '▾'}</button>
                 <input className="stitle" value={s.title} onChange={e => setScene(s.id, x => ({ ...x, title: e.target.value }))} aria-label="Scene title" lang={isTamilPara(s.title) ? 'ta' : undefined} />
                 <span className="muted small">{sceneWords(s).toLocaleString()} words</span>
-                <button className="btn sm" title="Copy every paragraph that has only one language, for Claude to translate" onClick={() => trMissing(s)}>Translate with Claude</button>
+                <span className="scene-tools">
+                <button className="tool wide" title="Translate every paragraph that has only one language, with Claude" onClick={() => trMissing(s)}>EN ⇄ த Translate</button>
                 <button className="icon" title="Move scene up" onClick={() => moveScene(s.id, -1)} disabled={si === 0}>↑</button>
                 <button className="icon" title="Move scene down" onClick={() => moveScene(s.id, 1)} disabled={si === scenes.length - 1}>↓</button>
                 {si < scenes.length - 1 && <button className="icon" title="Join with the next scene" onClick={() => joinNext(s.id)}>⤓</button>}
                 <button className="icon danger" title="Remove scene" onClick={() => removeScene(s.id)}>✕</button>
+                </span>
               </header>
               {tr?.sceneId === s.id && (
                 <div className="trpanel">

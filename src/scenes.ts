@@ -18,8 +18,21 @@ export const emptyScene = (title = 'New scene'): Scene => ({ id: rid(), title, r
 const guessType = (p: string): RowType => /^["“'‘]|^[-–—]\s|^\*?\*?[A-Z][\w .]{0,20}:\s/.test(p) ? 'dialogue' : 'narration'
 
 /** Splits text into paragraphs on blank lines; each becomes a row in the English or Tamil column. */
+/** Joins hard line wraps inside a paragraph (lines broken mid-sentence by the old file), keeping real line breaks like verse or a list. */
+export function unwrap(p: string): string {
+  if (typeof p !== 'string' || !p.includes('\n')) return p
+  const lines = p.split('\n')
+  let out = lines[0]
+  for (let i = 1; i < lines.length; i++) {
+    const prev = lines[i - 1].trimEnd(), next = lines[i].trimStart()
+    const join = next && prev && (/^[a-z]/.test(next) || (prev.length >= 55 && !/[.!?"”’:;…)\]—-]$/.test(prev)))
+    out = join ? out.trimEnd() + ' ' + next : out + '\n' + lines[i]
+  }
+  return out
+}
+
 export function textToRows(text: string): Row[] {
-  const paras = text.replace(/\r/g, '').split(/\n\s*\n/).map(p => p.trim()).filter(p => p && !/^-{3,}$|^\*{3,}$/.test(p))
+  const paras = text.replace(/\r/g, '').split(/\n\s*\n/).map(p => unwrap(p.trim())).filter(p => p && !/^-{3,}$|^\*{3,}$/.test(p))
   const rows = paras.map(p => isTamilPara(p) ? { id: rid(), type: guessType(p), en: '', ta: p } : { id: rid(), type: guessType(p), en: p, ta: '' })
   return rows.length ? rows : [emptyRow()]
 }

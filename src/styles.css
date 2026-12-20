@@ -161,3 +161,55 @@ textarea.trbox{width:100%;min-height:90px;margin-top:8px;font:14px/1.4 ui-monosp
 .badge{font:600 12px var(--sans);padding:3px 9px;border-radius:20px;border:1px solid var(--line);margin-left:auto;margin-right:10px}
 .badge.ok{color:#8fd6a8;border-color:#3f7a55}
 .badge.warn{color:#f0b37e;border-color:#8a5a30}
+
+/* Page look, after AI Director Studio: one borderless printed page, tools float on hover/focus */
+.listtoggle { margin-right: 8px; font-size: 13px }
+.split.nolist { grid-template-columns: minmax(0, 1fr) }
+.split.nolist > .parts { display: none }
+body.sd-focus .top, body.sd-focus .crumbs, body.sd-focus .parts { display: none }
+body.sd-focus .split { grid-template-columns: minmax(0, 1fr) }
+.tool.wide { padding: 4px 10px }
+.tool.on { background: var(--accent); color: #1b130a; border-color: var(--accent) }
+.note.slim { background: transparent; border: 0; border-left: 2px solid #5c4526; border-radius: 0; padding: 2px 10px; font-size: 13px; color: var(--muted) }
+.note.slim .link { font-size: 13px; margin-left: 6px }
+.writer2 { max-width: 1060px; margin: 0 auto; padding: 0 6px }
+.writer2.cols-en, .writer2.cols-ta { max-width: 720px }
+.writer2 .ptitle { border: 0; background: transparent; font: 600 30px/1.25 var(--serif); padding: 4px 0; margin: 6px 0 14px }
+.writer2 .ptitle:hover, .writer2 .ptitle:focus { background: var(--panel); outline: none }
+.scene { border: 0; border-radius: 0; padding: 0; margin: 0 0 8px; background: transparent }
+.scene + .scene { border-top: 1px solid var(--line); padding-top: 22px; margin-top: 22px }
+.scene-h { gap: 6px; opacity: .55; transition: opacity .15s; margin-bottom: 8px }
+.scene:hover .scene-h, .scene:focus-within .scene-h, .scene.folded .scene-h { opacity: 1 }
+.scene-h .stitle { font: 600 21px var(--serif); padding: 2px 4px }
+.scene-tools { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap }
+.scene-tools .icon { width: 28px; height: 28px; border-color: transparent }
+.scene-tools .icon:hover { border-color: var(--line) }
+.fold { background: none; border: 0; color: var(--muted); font-size: 15px; width: 24px; cursor: pointer; padding: 0 }
+.scene.folded > :not(.scene-h) { display: none }
+.cols-h { opacity: .7; letter-spacing: .06em }
+.row2 { position: relative; padding: 0; margin: 0 0 4px; border: 0 }
+.row-tools { position: absolute; z-index: 3; right: 0; top: -30px; margin: 0; padding: 3px 5px; gap: 3px; background: var(--panel2); border: 1px solid var(--line); border-radius: 9px; box-shadow: 0 6px 18px rgba(0,0,0,.35); opacity: 0; pointer-events: none; transition: opacity .12s }
+.row2:hover .row-tools, .row2:focus-within .row-tools { opacity: 1; pointer-events: auto }
+.row-tools .tool { background: transparent; border-color: transparent }
+.row-tools .tool:hover:not(:disabled) { background: var(--panel); border-color: var(--line) }
+.cells { gap: 0 }
+textarea.cell { background: transparent; border: 0; border-radius: 4px; padding: 3px 14px 3px 0; font: 18px/1.8 var(--serif); min-height: 0; color: var(--text) }
+textarea.cell.ta { font-family: 'Noto Serif Tamil', var(--serif); font-size: 17px; line-height: 1.95; padding-left: 14px; border-left: 1px solid var(--line); border-radius: 0 }
+.cols-ta textarea.cell.ta { border-left: 0; padding-left: 0 }
+.cols-both .cols-h span + span { padding-left: 14px }
+textarea.cell:focus { outline: none; background: rgba(255,255,255,.03) }
+textarea.cell::placeholder { color: #4d443b }
+.t-dialogue textarea.cell, .t-action textarea.cell, .t-description textarea.cell { border-left-width: 0 }
+.t-dialogue textarea.cell.ta, .t-action textarea.cell.ta, .t-description textarea.cell.ta { border-left-width: 1px }
+.cols-ta .t-dialogue textarea.cell.ta, .cols-ta .t-action textarea.cell.ta, .cols-ta .t-description textarea.cell.ta { border-left-width: 0 }
+.t-dialogue textarea.cell.en { padding-left: 1.2em }
+.scene > .btn.ghost.sm { opacity: .5; margin-top: 4px } .scene > .btn.ghost.sm:hover { opacity: 1 }
+@media (hover: none) {
+  .row-tools { position: static; opacity: 0; height: 0; padding: 0; border: 0; box-shadow: none; overflow: hidden }
+  .row2:focus-within .row-tools { opacity: 1; height: auto; padding: 3px 5px; border: 1px solid var(--line); margin-bottom: 4px }
+  .scene-h { opacity: 1 }
+}
+@media (max-width: 820px) {
+  textarea.cell.ta { border-left: 0; padding-left: 0 }
+  .cells { gap: 2px }
+}

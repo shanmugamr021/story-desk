@@ -25,6 +25,7 @@ export function StoryPage({ id, partId, sceneId }: { id: string; partId?: string
     try { const [s, p] = await Promise.all([getStory(id), listParts(id)]); setStory(s); setParts(p) } catch (e) { setErr(msg(e)) }
   }, [id])
   useEffect(() => { setStory(undefined); load() }, [load])
+  const [hideList, setHideList] = useState(() => { try { return !!localStorage.getItem('sd-hide-list') } catch { return false } })
 
   if (err) return <div className="wrap"><p className="error">{err}</p><a href="#/">Back to the library</a></div>
   if (story === undefined) return <div className="wrap"><p className="muted">Opening…</p></div>
@@ -32,8 +33,9 @@ export function StoryPage({ id, partId, sceneId }: { id: string; partId?: string
   const cur = parts.find(p => p.id === partId)
   return (
     <div className="story-page">
-      <nav className="crumbs"><a href="#/">My stories</a> <span>›</span> <a href={link(id)} lang={isTamil(story.title) ? 'ta' : undefined}>{story.title}</a>{cur && <> <span>›</span> <span>{cur.title}</span></>}</nav>
-      <div className="split">
+      <nav className="crumbs">
+        <button className="link listtoggle" onClick={() => { const v = !hideList; setHideList(v); try { localStorage.setItem('sd-hide-list', v ? '1' : '') } catch { /* private mode */ } }}>{hideList ? '☰ Show chapters' : '⟨ Hide chapters'}</button><a href="#/">My stories</a> <span>›</span> <a href={link(id)} lang={isTamil(story.title) ? 'ta' : undefined}>{story.title}</a>{cur && <> <span>›</span> <span>{cur.title}</span></>}</nav>
+      <div className={`split ${hideList ? 'nolist' : ''}`}>
         <PartList story={story} parts={parts} cur={cur} sceneId={sceneId} onChange={load} />
         <section className="pane">
           {cur
