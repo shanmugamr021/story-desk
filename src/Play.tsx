@@ -2,6 +2,7 @@
 // and try to win her over, line by line. Claude plays her, moves an affinity meter, and coaches the scene craft.
 // Fiction between two adult characters: warm, never explicit, never a real person.
 import { collection, deleteDoc, doc, getDocs, limit, orderBy, query, setDoc } from 'firebase/firestore'
+import { Mic } from './claude/Mic'
 import { useEffect, useRef, useState } from 'react'
 import { askClaude, claudeLinked, onLinkChange } from './claudeLink'
 import { addPart, getDb, listParts, listStories, newStory, type Story } from './data'
@@ -168,7 +169,7 @@ Reply with only JSON: {"reply": string, "delta": number, "why": string, "craft":
         <div className="playinput">
           <textarea rows={3} value={text} disabled={!linked} onChange={e => setText(e.target.value)} placeholder={`What ${p.hero} does and says…`}
             onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); turn() } }} />
-          <div className="row tight"><button className="btn primary" disabled={busy || !text.trim() || !linked} onClick={turn}>Send</button><span className="tiny muted">Enter sends · Shift+Enter for a new line</span>{!linked && <span className="muted small">Link Claude first.</span>}</div>
+          <div className="row tight"><Mic onText={t => setText(x => (x ? x.trimEnd() + ' ' : '') + t)} /><button className="btn primary" disabled={busy || !text.trim() || !linked} onClick={turn}>Send</button><span className="tiny muted">Enter sends · Shift+Enter for a new line</span>{!linked && <span className="muted small">Link Claude first.</span>}</div>
         </div>
       )}
       <div className="row tight">

@@ -2,6 +2,7 @@
 // Claude reads the plan, the chapter list, the open chapter, the issues and the characters, and answers.
 // Changes it suggests come as cards with Apply and Skip: nothing in the story changes until Apply.
 import { useEffect, useRef, useState } from 'react'
+import { Mic } from './claude/Mic'
 import { takePendingAsk } from './askBus'
 import { buildContext } from './storyContext'
 import { askClaude, claudeLinked, onLinkChange, openedByTranslator } from './claudeLink'
@@ -264,6 +265,7 @@ export function StoryAssistant({ story, parts, cur, onChanged, onClose }: { stor
           onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send() } }} />
         <div className="row tight">
           <label className="check muted tiny"><input type="checkbox" checked={careful} onChange={e => setCareful(e.target.checked)} /> Careful (slower, best model)</label>
+          <Mic onText={t => setText(x => (x ? x.trimEnd() + ' ' : '') + t)} />
           <span className="grow" />
           <button className="btn primary sm" disabled={busy || !text.trim() || !linked} onClick={send}>Send</button>
         </div>
