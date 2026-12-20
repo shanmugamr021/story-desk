@@ -51,6 +51,12 @@ export function localCheck(chapters: Part[], rules: SpellRule[], cast: Character
   for (const c of cast) for (const n of [c.name, ...(c.otherNames ?? '').split(/[,;/]/)].map(x => x.trim()).filter(Boolean)) {
     for (const w of n.split(/\s+/).map(stripPunct)) if ([...w].length >= 4) { known.add(w); names.push(w) }
   }
+  // With no characters linked, the names come from the text itself: capitalised words that come up often and never in lower case.
+  if (!names.length) {
+    const freq = new Map<string, number>(), lower = new Set<string>()
+    for (const { t } of texts) for (const raw of t.split(/\s+/)) { const w = stripPunct(raw); if (!w || TA.test(w)) continue; if (/^[A-Z][a-z]{3,}$/.test(w)) freq.set(w, (freq.get(w) ?? 0) + 1); else lower.add(w.toLowerCase()) }
+    for (const [w, n] of [...freq].sort((a, b) => b[1] - a[1])) if (n >= 6 && !lower.has(w.toLowerCase()) && !names.some(x => lev(x, w) === 1)) { known.add(w); names.push(w) }
+  }
   if (!names.length) return out
   const found = new Map<string, { name: string; by: Map<string, number> }>()
   for (const { p, t } of texts) for (const raw of t.split(/\s+/)) {

@@ -82,7 +82,7 @@ export function ContinuityView({ story, parts }: { story: Story; parts: Part[] }
       {editRules && <RulesEditor rules={rules} onSave={async r => { await saveRules(r); setRules(r); setEditRules(false) }} />}
       {check === undefined ? <p className="muted">Loading…</p> : !check ? <p className="muted">No check yet. Press a button above.</p> : (
         <>
-          <p className="tiny muted">Names and spellings checked {fmtDate(check.at)}{check.claudeAt ? ` · Claude checked ${fmtDate(check.claudeAt)}` : ''} · {open.length} open{doneN ? `, ${doneN} handled` : ''}{!cast.length ? ' · Link characters to this story on its Characters page so name spellings can be checked.' : ''}</p>
+          <p className="tiny muted">Names and spellings checked {fmtDate(check.at)}{check.claudeAt ? ` · Claude checked ${fmtDate(check.claudeAt)}` : ''} · {open.length} open{doneN ? `, ${doneN} handled` : ''}{!cast.length ? ' · No characters are linked to this story, so names were taken from the text. Link characters on the Characters page for a closer check.' : ''}</p>
           {!open.length && <p className="note slim">Nothing open. {all.length ? 'Everything found has been handled.' : 'No problems found.'}</p>}
           <ul className="cont-list">
             {open.map(it => (
@@ -265,7 +265,7 @@ function ContestCard({ c, stories, onChange, onEdit }: { c: Contest; stories: St
   const [author, setAuthor] = useState(pen)
   useEffect(() => { setParts(null); if (c.storyId) listParts(c.storyId).then(setParts, () => setParts([])) }, [c.storyId])
   const story = stories.find(s => s.id === c.storyId)
-  const lang = c.entryLang ?? (story && isTamil(story.title) ? 'ta' : 'en')
+  const lang = c.entryLang ?? ((story && isTamil(story.title)) || /tamil|தமிழ்/i.test(c.lang ?? '') || isTamil(c.name) ? 'ta' : 'en')
   const chapters = (parts ?? []).filter(p => p.kind === 'chapter' && !p.archived)
   const chosen = c.partIds?.length ? c.partIds : undefined
   const secs = parts ? storyParas(parts, lang, chosen) : []
