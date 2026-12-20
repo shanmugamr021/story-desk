@@ -1,0 +1,39 @@
+// What changed in Story Desk, newest first. Add an entry with each release; the footer shows the top version.
+export interface Release { version: string; date: string; title: string; items: string[] }
+export const RELEASES: Release[] = [
+  { version: '1.9', date: '2026-12-20', title: 'Versions for every change', items: [
+    'Each story has a History page: every save, Story Assistant change, sync, accepted or dismissed suggestion, issue change and plan change, with date and time.',
+    'Chapter versions now say what replaced them, such as "Before: rewritten by Story Assistant".',
+    'The Story plan keeps every earlier plan under Plan versions, ready to compare, copy or restore.',
+    'This What\'s new page, and the version number in the footer.',
+  ] },
+  { version: '1.8', date: '2026-12-20', title: 'Sync story with Claude', items: [
+    'Sync story on the Story plan reads the whole story and brings back a refreshed plan plus issues and suggestions to accept or dismiss.',
+    'The story overview shows the last sync and what is still pending.',
+  ] },
+  { version: '1.7', date: '2026-12-20', title: 'Books, and the move from Life Quest', items: [
+    'A Books page for your reading list, with status, progress and search.',
+    'My writing and Story cast moved here from Life Quest; the import brings characters, issues, chapter notes and books.',
+  ] },
+  { version: '1.6', date: '2026-12-20', title: 'Five themes', items: ['Studio, Studio dark, Editorial, Paper and Ink, from the theme picker in the top bar.', 'Light themes stay light even when the browser forces dark pages.'] },
+  { version: '1.5', date: '2026-12-20', title: 'AI Director Studio layout', items: [
+    'The chapter list on the left and the Story Assistant on the right both fold away.',
+    'A lighter, animated look; the assistant can be resized and minimised.',
+    'Fixes from a full check: the chat scrolls, tables and lists show properly.',
+  ] },
+  { version: '1.4', date: '2026-12-20', title: 'Story Assistant and pre-production', items: [
+    'A Story Assistant for each story with Discuss, Plan, Play and Review modes; every change it suggests waits for Apply or Skip.',
+    'Story plan, Issues and to-do, unique Characters across stories, and image prompts with uploads for scenes and characters.',
+  ] },
+  { version: '1.3', date: '2026-12-20', title: 'Claude link', items: [
+    'Translate with Claude through the Claude translator page instead of Gemini.',
+    'The link state shows in the top bar, with a way to relink when it is lost.',
+  ] },
+  { version: '1.2', date: '2026-12-20', title: 'Printed-page writing', items: ['The Write view reads as one printed page, with paragraph tools floating beside the side you edit.'] },
+  { version: '1.1', date: '2026-12-20', title: 'Chapters and scenes', items: [
+    'Chapters split into scenes, each scene into English and Tamil paragraph rows.',
+    'Translation, archive and restore for chapters.',
+  ] },
+  { version: '1.0', date: '2026-12-20', title: 'Story Desk', items: ['Read and edit every story in one place, kept in your own Firebase database, loaded from your Google Drive.'] },
+]
+export const VERSION = RELEASES[0].version

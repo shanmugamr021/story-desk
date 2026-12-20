@@ -7,6 +7,7 @@ import { Library } from './Library'
 import { StoryPage } from './StoryPage'
 import { BooksPage, CharactersPage } from './Extras'
 import { claudeLinked, onLinkChange, openedByTranslator } from './claudeLink'
+import { RELEASES, VERSION } from './changelog'
 
 /** #/ is the library, #/s/<story> a story, #/s/<story>/<part> a part of it, #/s/<story>/<part>/<scene> a scene in a chapter. */
 function useRoute() {
@@ -15,7 +16,7 @@ function useRoute() {
   const m = h.match(/^#\/s\/([^/]+)(?:\/([^/]+))?(?:\/([^/]+))?/)
   const d = (x?: string) => x ? decodeURIComponent(x) : undefined
   const c = h.match(/^#\/characters(?:\/([^/]+))?/)
-  return m ? { story: d(m[1]), part: d(m[2]), scene: d(m[3]), chars: false, books: false } : { story: d(c?.[1]), part: undefined, scene: undefined, chars: !!c, books: h.startsWith('#/books') }
+  return m ? { story: d(m[1]), part: d(m[2]), scene: d(m[3]), chars: false, books: false, news: false } : { story: d(c?.[1]), part: undefined, scene: undefined, chars: !!c, books: h.startsWith('#/books'), news: h.startsWith('#/whats-new') }
 }
 export const go = (story?: string, part?: string) => { location.hash = story ? `#/s/${encodeURIComponent(story)}${part ? '/' + encodeURIComponent(part) : ''}` : '#/' }
 
@@ -38,7 +39,7 @@ export function App() {
   )
   return (
     <Shell user={user}>
-      {r.books ? <BooksPage /> : r.chars ? <CharactersPage key={r.story ?? ''} storyId={r.story} /> : r.story ? <StoryPage id={r.story} partId={r.part} sceneId={r.scene} /> : <Library />}
+      {r.news ? <WhatsNew /> : r.books ? <BooksPage /> : r.chars ? <CharactersPage key={r.story ?? ''} storyId={r.story} /> : r.story ? <StoryPage id={r.story} partId={r.part} sceneId={r.scene} /> : <Library />}
     </Shell>
   )
 }
@@ -57,6 +58,7 @@ function Shell({ user, children }: { user?: User; children: React.ReactNode }) {
         {user && <span className="who">{user.displayName ?? user.email}<button className="btn ghost sm" onClick={() => signOutNow()}>Sign out</button></span>}
       </header>
       <main>{children}</main>
+      <footer className="foot"><span>Story Desk v{VERSION}</span><a href="#/whats-new">What's new</a></footer>
     </>
   )
 }
@@ -81,6 +83,21 @@ function LinkLost() {
       {state === 'show' && <input className="urlbox" readOnly value={translatorUrl} onFocus={e => e.currentTarget.select()} autoFocus aria-label="Translator address" />}
       <span className="muted tiny linkhint">{state ? 'Paste it in a new tab (Ctrl+T) and press "Open Story Desk linked to Claude". It opens a new linked Story Desk tab; save here, then close this one.' : 'This tab can\'t be relinked'}</span>
     </span>
+  )
+}
+
+function WhatsNew() {
+  return (
+    <div className="whatsnew">
+      <h1 className="ptitle2">What's new</h1>
+      <p className="muted small">Every Story Desk update, newest first. You are on version {VERSION}.</p>
+      {RELEASES.map(r => (
+        <section key={r.version} className="release">
+          <h2 className="subh2"><span className="tag">v{r.version}</span> {r.title} <span className="tiny muted">{new Date(r.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}</span></h2>
+          <ul>{r.items.map((x, i) => <li key={i}>{x}</li>)}</ul>
+        </section>
+      ))}
+    </div>
   )
 }
 

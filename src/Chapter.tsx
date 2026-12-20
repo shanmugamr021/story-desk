@@ -266,7 +266,7 @@ function ChapterVersions({ story, part, now, onRestore }: { story: Story; part: 
   const d = sel ? diff(partText(sel), now) : null
   return (
     <div className="versions">
-      <ul className="vlist">{list.map(v => <li key={v.id}><button className={sel?.id === v.id ? 'on' : ''} onClick={() => setSel(v)}>{fmtTime(v.savedAt)}<small>{v.words.toLocaleString()} words</small></button></li>)}</ul>
+      <ul className="vlist">{list.map(v => <li key={v.id}><button className={sel?.id === v.id ? 'on' : ''} onClick={() => setSel(v)}>{fmtTime(v.savedAt)}<small>{v.words.toLocaleString()} words{v.note ? ` · ${v.note}` : ''}</small></button></li>)}</ul>
       {sel && d && (
         <div className="vview">
           <div className="row"><button className="btn primary" onClick={() => onRestore(sel)}>Restore this version</button></div>

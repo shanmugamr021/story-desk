@@ -4,9 +4,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { go } from './App'
 import { ChapterView, dirtyRef, leaveOk, scenesOf } from './Chapter'
 import { StoryAssistant } from './Assistant'
-import { CheckCard, IssuesView, PlanView } from './Extras'
+import { CheckCard, HistoryView, IssuesView, PlanView } from './Extras'
 import {
-  addPart, deletePart, deleteStory, getStory, KINDS, listParts, listVersions, PART_KINDS, partText, reorder, savePart, saveStory, setArchived, STATUSES, words,
+  addPart, deletePart, deleteStory, getStory, KINDS, logChange, listParts, listVersions, PART_KINDS, partText, reorder, savePart, saveStory, setArchived, STATUSES, words,
   type Kind, type Part, type Story, type Version,
 } from './data'
 import { msg } from './Library'
@@ -35,16 +35,16 @@ export function StoryPage({ id, partId, sceneId }: { id: string; partId?: string
   if (story === undefined) return <div className="wrap"><p className="muted">Opening…</p></div>
   if (!story) return <div className="wrap"><p>This story isn't in your library.</p><a href="#/">Back to the library</a></div>
   const cur = parts.find(p => p.id === partId)
-  const special = partId === '_plan' || partId === '_issues' ? partId : undefined
+  const special = partId === '_plan' || partId === '_issues' || partId === '_history' ? partId : undefined
   return (
     <div className="story-page">
       <nav className="crumbs">
-        <button className="btn sidetoggle" title={hideList ? 'Show the chapter list' : 'Hide the chapter list'} aria-label={hideList ? 'Show the chapter list' : 'Hide the chapter list'} onClick={() => { const v = !hideList; setHideList(v); try { localStorage.setItem('sd-hide-list', v ? '1' : '') } catch { /* private mode */ } }}>{hideList ? '›' : '‹'}</button><a href="#/">My stories</a> <span>›</span> <a href={link(id)} lang={isTamil(story.title) ? 'ta' : undefined}>{story.title}</a>{cur && <> <span>›</span> <span>{cur.title}</span></>}{special && <> <span>›</span> <span>{special === '_plan' ? 'Story plan' : 'Issues and to-do'}</span></>}
+        <button className="btn sidetoggle" title={hideList ? 'Show the chapter list' : 'Hide the chapter list'} aria-label={hideList ? 'Show the chapter list' : 'Hide the chapter list'} onClick={() => { const v = !hideList; setHideList(v); try { localStorage.setItem('sd-hide-list', v ? '1' : '') } catch { /* private mode */ } }}>{hideList ? '›' : '‹'}</button><a href="#/">My stories</a> <span>›</span> <a href={link(id)} lang={isTamil(story.title) ? 'ta' : undefined}>{story.title}</a>{cur && <> <span>›</span> <span>{cur.title}</span></>}{special && <> <span>›</span> <span>{special === '_plan' ? 'Story plan' : special === '_history' ? 'History' : 'Issues and to-do'}</span></>}
         <span className="grow" />{!ai && <button className="btn sm aibtn" onClick={() => toggleAi(true)}>✦ Story Assistant</button>}</nav>
       <div className={`split ${hideList ? 'nolist' : ''}`}>
         <PartList story={story} parts={parts} cur={cur} special={special} sceneId={sceneId} onChange={load} />
         <section className="pane">
-          {special === '_plan' ? <PlanView story={story} parts={parts} /> : special === '_issues' ? <IssuesView story={story} parts={parts} /> : cur
+          {special === '_plan' ? <PlanView story={story} parts={parts} /> : special === '_issues' ? <IssuesView story={story} parts={parts} /> : special === '_history' ? <HistoryView story={story} parts={parts} /> : cur
             ? cur.kind === 'chapter'
               ? <ChapterView key={cur.id + ':' + cur.updatedAt} story={story} part={cur} sceneId={sceneId} onSaved={load} />
               : <PartView key={cur.id} story={story} part={cur} onSaved={load} />
@@ -103,6 +103,7 @@ function PartList({ story, parts, cur, special, sceneId, onChange }: { story: St
         <a className={`part-link ${!cur && !special ? 'on' : ''}`} href={link(story.id)} onClick={e => { guard(e); setOpen(false) }}>Overview</a>
         <a className={`part-link ${special === '_plan' ? 'on' : ''}`} href={link(story.id, '_plan')} onClick={e => { guard(e); setOpen(false) }}>Story plan</a>
         <a className={`part-link ${special === '_issues' ? 'on' : ''}`} href={link(story.id, '_issues')} onClick={e => { guard(e); setOpen(false) }}>Issues and to-do</a>
+        <a className={`part-link ${special === '_history' ? 'on' : ''}`} href={link(story.id, '_history')} onClick={e => { guard(e); setOpen(false) }}>History</a>
         <a className="part-link" href={`#/characters/${enc(story.id)}`} onClick={e => { guard(e); setOpen(false) }}>Characters</a>
         <div className="group">
           <h4>Manuscript <span>{chapters.length}</span></h4>
@@ -148,6 +149,7 @@ function Overview({ story, parts, details, setDetails, onSaved }: { story: Story
         {first && <a className="btn primary" href={link(story.id, first.id)}>{chapters.length ? 'Open the manuscript' : 'Open'}</a>}
         <a className="btn" href={link(story.id, '_plan')}>Story plan</a>
         <a className="btn" href={link(story.id, '_issues')}>Issues and to-do</a>
+        <a className="btn" href={link(story.id, '_history')}>History</a>
         <a className="btn" href={`#/characters/${enc(story.id)}`}>Characters</a>
         <button className="btn" onClick={() => setDetails(!details)} aria-expanded={details}>Edit details</button>
         {live.length > 0 && <><button className="btn" onClick={() => exp('doc')}>Word file</button><button className="btn" onClick={() => exp('txt')}>Text file</button></>}
@@ -171,7 +173,12 @@ function Details({ story, onSaved }: { story: Story; onSaved: () => void }) {
   const [f, setF] = useState(story)
   const [busy, setBusy] = useState(false)
   const set = <K extends keyof Story>(k: K) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value })
-  const save = async () => { setBusy(true); await saveStory(f); setBusy(false); onSaved() }
+  const save = async () => {
+    setBusy(true); await saveStory(f)
+    const changed = (['title', 'summary', 'kind', 'status', 'state', 'lang'] as const).filter(k => (f as any)[k] !== (story as any)[k])
+    if (changed.length) await logChange(story.id, `Edited the story details: ${changed.join(', ')}`)
+    setBusy(false); onSaved()
+  }
   const del = async () => {
     if (prompt(`This deletes "${story.title}" and every part and version of it from Story Desk. Your Drive backup stays. Type DELETE to go on.`) !== 'DELETE') return
     await deleteStory(story.id); go()
@@ -221,7 +228,7 @@ function PartView({ story, part, onSaved }: { story: Story; part: Part; onSaved:
   const toChapter = async () => {
     if (!leaveOk() || !confirm(`Turn "${saved.title}" into a chapter? Its text is split into scenes and paragraphs, and the text as it is now stays under Versions.`)) return
     dirtyRef.current = false
-    await savePart(story.id, { ...saved, kind: 'chapter', scenes: textToScenes(saved.text, saved.title), updatedAt: Date.now() }, saved)
+    await savePart(story.id, { ...saved, kind: 'chapter', scenes: textToScenes(saved.text, saved.title), updatedAt: Date.now() }, saved, 'Turned into a chapter')
     onSaved()
   }
   const del = async () => {
@@ -266,7 +273,7 @@ function PartView({ story, part, onSaved }: { story: Story; part: Part; onSaved:
         if (dirty && !confirm('You have unsaved changes. Restoring replaces them. Go on?')) return
         if (!confirm(`Restore the version from ${fmtTime(v.savedAt)}? The text you have now is kept as a version too.`)) return
         const next = { ...saved, title: v.title, text: v.text, updatedAt: Date.now() }
-        await savePart(story.id, next, { ...saved, text: saved.text })
+        await savePart(story.id, next, { ...saved, text: saved.text }, `Restored the version from ${fmtTime(v.savedAt)}`)
         setSaved({ ...next, words: words(v.text) }); setTitle(v.title); setText(v.text); setTab('read'); onSaved()
       }} />}
       {!focus && (
@@ -331,7 +338,7 @@ function Versions({ story, part, current, onRestore }: { story: Story; part: Par
   return (
     <div className="versions">
       <ul className="vlist">{list.map(v => (
-        <li key={v.id}><button className={sel?.id === v.id ? 'on' : ''} onClick={() => { setSel(v); setCmp(false) }}>{fmtTime(v.savedAt)}<small>{v.words.toLocaleString()} words</small></button></li>
+        <li key={v.id}><button className={sel?.id === v.id ? 'on' : ''} onClick={() => { setSel(v); setCmp(false) }}>{fmtTime(v.savedAt)}<small>{v.words.toLocaleString()} words{v.note ? ` · ${v.note}` : ''}</small></button></li>
       ))}</ul>
       {sel && (
         <div className="vview">

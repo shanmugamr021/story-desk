@@ -1,7 +1,7 @@
 // Pre-production data kept beside the manuscript: each story's plan, its chat with Claude and its issues,
 // plus characters and images, which are shared across all stories so every character stays unique.
 import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, limit, orderBy, query, setDoc, where } from 'firebase/firestore'
-import { getDb as db } from './data'
+import { getDb as db, logChange } from './data'
 
 const D = () => { if (!db()) throw new Error('Firebase is not set up yet.'); return db()! }
 const clean = <T extends object>(o: T) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T
@@ -13,8 +13,16 @@ export async function getPlan(sid: string): Promise<Plan> {
   return d.exists() ? d.data() as Plan : { text: '', updatedAt: 0 }
 }
 /** Saves the plan, keeping the text it had before so one step back is always possible. */
-export async function savePlan(sid: string, text: string, prev?: string) {
+export async function savePlan(sid: string, text: string, prev?: string, note = 'Plan saved by you') {
+  if (prev === text) return
   await setDoc(doc(D(), 'stories', sid, 'meta', 'plan'), clean({ text, prevText: prev, updatedAt: Date.now() }))
+  if (prev) await addDoc(collection(D(), 'stories', sid, 'planVersions'), { text: prev, savedAt: Date.now(), note: `Before: ${note.toLowerCase()}` })
+  await logChange(sid, note)
+}
+export interface PlanVersion { id: string; text: string; savedAt: number; note?: string }
+export async function listPlanVersions(sid: string): Promise<PlanVersion[]> {
+  const s = await getDocs(query(collection(D(), 'stories', sid, 'planVersions'), orderBy('savedAt', 'desc'), limit(100)))
+  return s.docs.map(d => ({ ...(d.data() as Omit<PlanVersion, 'id'>), id: d.id }))
 }
 
 // Chat with the Story Assistant. Proposals are changes Claude suggests; nothing happens until Apply.
@@ -52,11 +60,15 @@ export async function listIssues(sid: string): Promise<Issue[]> {
   const s = await getDocs(issues(sid))
   return s.docs.map(d => ({ ...(d.data() as Omit<Issue, 'id'>), id: d.id })).sort((a, b) => (a.status === b.status ? b.at - a.at : a.status === 'open' ? -1 : 1))
 }
-export async function saveIssue(sid: string, i: Omit<Issue, 'id'> & { id?: string }) {
+export async function saveIssue(sid: string, i: Omit<Issue, 'id'> & { id?: string }, note?: string) {
   if (i.id) await setDoc(doc(issues(sid), i.id), clean({ ...i, id: undefined }))
   else await addDoc(issues(sid), clean(i))
+  await logChange(sid, note ?? (i.id ? (i.status === 'fixed' ? `Marked fixed: ${i.title}` : `Reopened: ${i.title}`) : `Added ${i.kind === 'to-do' ? 'to-do' : 'issue'}: ${i.title}`))
 }
-export async function deleteIssue(sid: string, id: string) { await deleteDoc(doc(issues(sid), id)) }
+export async function deleteIssue(sid: string, id: string) {
+  const t = (await getDoc(doc(issues(sid), id))).data()?.title
+  await deleteDoc(doc(issues(sid), id)); await logChange(sid, `Deleted issue: ${t ?? ''}`)
+}
 
 // Characters live across all stories, so a clash of name, look or traits shows up wherever it is.
 export interface Character { id: string; name: string; otherNames?: string; storyIds: string[]; role?: string; look?: string; traits?: string; voice?: string; notes?: string; artPrompt?: string; updatedAt: number }

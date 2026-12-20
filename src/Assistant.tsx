@@ -169,22 +169,22 @@ export function StoryAssistant({ story, parts, cur, onChanged, onClose }: { stor
           for (const c of p.chapters) if (c && typeof c.title === 'string' && c.title.trim()) await addPart(story.id, c.title.trim(), 'chapter', o++, [emptyScene('Scene 1')], c.summary)
           break
         }
-        case 'rename_chapter': { const q = byId(p.chapter_id); await savePart(story.id, { ...q, title: p.title.trim() }, q); break }
+        case 'rename_chapter': { const q = byId(p.chapter_id); await savePart(story.id, { ...q, title: p.title.trim() }, q, 'Renamed by Story Assistant'); break }
         case 'move_chapter': {
           const ch = live.filter(q => q.kind === 'chapter'), q = byId(p.chapter_id)
           const rest = ch.filter(x => x.id !== q.id); rest.splice(Math.max(0, Math.min(rest.length, Math.round(p.position) - 1)), 0, q)
           const others = parts.filter(x => !rest.includes(x)); await reorder(story.id, [...rest, ...others]); break
         }
-        case 'rewrite_chapter': { const q = byId(p.chapter_id); await savePart(story.id, { ...q, scenes: textToScenes(p.text, q.title) }, { ...q, scenes: scenesOf(q) }); break }
+        case 'rewrite_chapter': { const q = byId(p.chapter_id); await savePart(story.id, { ...q, scenes: textToScenes(p.text, q.title) }, { ...q, scenes: scenesOf(q) }, 'Rewritten by Story Assistant'); break }
         case 'add_scene': {
           const q = byId(p.chapter_id), sc = scenesOf(q)
           const empty = sc.length === 1 && sc[0].rows.every(r => !r.en.trim() && !r.ta.trim())
           const scene = { id: rid(), title: p.title.trim() || `Scene ${sc.length + 1}`, rows: textToRows(p.text) }
-          await savePart(story.id, { ...q, scenes: empty ? [scene] : [...sc, scene] }, { ...q, scenes: sc }); break
+          await savePart(story.id, { ...q, scenes: empty ? [scene] : [...sc, scene] }, { ...q, scenes: sc }, `Story Assistant added the scene ${scene.title}`); break
         }
         case 'archive_chapter': await setArchived(story.id, p.chapter_id, true); break
-        case 'set_plan': { const old = await getPlan(story.id); await savePlan(story.id, p.text, old.text || undefined); break }
-        case 'add_issue': await saveIssue(story.id, { title: p.title.trim(), detail: p.detail, kind: p.kind || 'other', chapterId: p.chapter_id, status: 'open', at: Date.now() }); break
+        case 'set_plan': { const old = await getPlan(story.id); await savePlan(story.id, p.text, old.text || undefined, 'Plan changed by Story Assistant'); break }
+        case 'add_issue': await saveIssue(story.id, { title: p.title.trim(), detail: p.detail, kind: p.kind || 'other', chapterId: p.chapter_id, status: 'open', at: Date.now() }, `Story Assistant added the issue: ${p.title.trim()}`); break
         case 'add_character': {
           const all = await listCharacters()
           const draft = { id: 'new', name: p.name.trim(), role: p.role, look: p.look, traits: p.traits, storyIds: [story.id], updatedAt: 0 }

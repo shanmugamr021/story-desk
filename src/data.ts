@@ -25,7 +25,7 @@ export interface Story {
 }
 /** A chapter holds scenes (English and Tamil rows); other parts (drafts, notes, chats) hold plain text. Archived parts are kept out of the way. */
 export interface Part { id: string; title: string; kind: PartKind; order: number; text: string; scenes?: Scene[]; archived?: boolean; summary?: string; words: number; updatedAt: number }
-export interface Version { id: string; title: string; text: string; scenes?: Scene[]; words: number; savedAt: number }
+export interface Version { id: string; title: string; text: string; scenes?: Scene[]; words: number; savedAt: number; note?: string }
 /** Words in a part: its scenes when it has them, else its text. */
 export const partWords = (p: Pick<Part, 'text' | 'scenes'>) => p.scenes?.length ? scenesWords(p.scenes) : words(p.text)
 /** A part's text, scenes flattened, for compare, export and search. */
@@ -51,6 +51,14 @@ export const signOutNow = () => signOut(auth!)
 const stories = () => collection(D(), 'stories')
 const parts = (sid: string) => collection(D(), 'stories', sid, 'parts')
 const versions = (sid: string, pid: string) => collection(D(), 'stories', sid, 'parts', pid, 'versions')
+const history = (sid: string) => collection(D(), 'stories', sid, 'history')
+/** Every change to a story gets a dated line in its History. */
+export interface Change { id: string; at: number; what: string; partId?: string }
+export async function logChange(sid: string, what: string, partId?: string) { await setDoc(doc(history(sid), newId()), clean({ at: Date.now(), what, partId })) }
+export async function listHistory(sid: string): Promise<Change[]> {
+  const s = await getDocs(query(history(sid), orderBy('at', 'desc'), limit(300)))
+  return s.docs.map(d => ({ ...(d.data() as Omit<Change, 'id'>), id: d.id }))
+}
 
 export async function listStories(): Promise<Story[]> {
   const s = await getDocs(stories())
@@ -81,16 +89,18 @@ export async function listParts(sid: string): Promise<Part[]> {
 /** Moves a part into or out of the story's archive. */
 export async function setArchived(sid: string, pid: string, archived: boolean) {
   await setDoc(doc(parts(sid), pid), { archived, updatedAt: Date.now() }, { merge: true }); await totals(sid)
+  const t = (await getDoc(doc(parts(sid), pid))).data()?.title; await logChange(sid, `${archived ? 'Moved to the archive' : 'Restored from the archive'}: ${t ?? 'a part'}`, pid)
 }
 async function totals(sid: string) {
   const ps = (await listParts(sid)).filter(p => !p.archived)
   await setDoc(doc(stories(), sid), { words: ps.reduce((a, p) => a + (p.words || 0), 0), parts: ps.length, updatedAt: Date.now() }, { merge: true })
 }
 /** Saves a part. The text it had before is kept as a version, so it can be compared or restored. */
-export async function savePart(sid: string, p: Part, prev?: Part) {
+export async function savePart(sid: string, p: Part, prev?: Part, note = 'Saved by you') {
   const b = writeBatch(D())
   const same = prev && prev.title === p.title && prev.text === p.text && JSON.stringify(prev.scenes ?? null) === JSON.stringify(p.scenes ?? null)
-  if (prev && !same) b.set(doc(versions(sid, p.id), newId()), clean({ title: prev.title, text: prev.text, scenes: prev.scenes, words: prev.words, savedAt: prev.updatedAt || Date.now() }))
+  if (prev && !same) b.set(doc(versions(sid, p.id), newId()), clean({ title: prev.title, text: prev.text, scenes: prev.scenes, words: prev.words, savedAt: prev.updatedAt || Date.now(), note: `Before: ${note.toLowerCase()}` }))
+  if (!same) b.set(doc(history(sid), newId()), { at: Date.now(), what: `${note}: ${p.title}${prev && prev.title !== p.title ? ` (was ${prev.title})` : ''}`, partId: p.id })
   b.set(doc(parts(sid), p.id), clean({ ...omit(p, 'id'), words: partWords(p), updatedAt: Date.now() }))
   await b.commit()
   await totals(sid)
@@ -98,17 +108,20 @@ export async function savePart(sid: string, p: Part, prev?: Part) {
 export async function addPart(sid: string, title: string, kind: PartKind, order: number, scenes?: Scene[], summary?: string): Promise<Part> {
   const p: Part = clean({ id: newId(), title, kind, order, text: '', scenes, summary, words: 0, updatedAt: Date.now() })
   await setDoc(doc(parts(sid), p.id), omit(p, 'id')); await totals(sid)
+  await logChange(sid, `Added ${kind === 'chapter' ? 'the chapter' : 'the part'}: ${title}`, p.id)
   return p
 }
 export async function deletePart(sid: string, pid: string) {
   const vs = await getDocs(versions(sid, pid))
   for (const v of vs.docs) await deleteDoc(v.ref)
-  await deleteDoc(doc(parts(sid), pid)); await totals(sid)
+  const t = (await getDoc(doc(parts(sid), pid))).data()?.title
+  await deleteDoc(doc(parts(sid), pid)); await totals(sid); await logChange(sid, `Deleted for good: ${t ?? 'a part'}`)
 }
 export async function reorder(sid: string, list: Part[]) {
   const b = writeBatch(D())
   list.forEach((p, i) => b.set(doc(parts(sid), p.id), { order: i }, { merge: true }))
   await b.commit()
+  await logChange(sid, 'Changed the order of chapters')
 }
 export async function listVersions(sid: string, pid: string): Promise<Version[]> {
   const s = await getDocs(query(versions(sid, pid), orderBy('savedAt', 'desc'), limit(50)))

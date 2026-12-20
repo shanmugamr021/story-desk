@@ -1,7 +1,7 @@
 // Story plan, issues and characters: the pre-production pages around the manuscript.
 import { useEffect, useMemo, useState } from 'react'
 import { ArtPanel } from './Art'
-import { listStories, type Part, type Story } from './data'
+import { listStories, logChange, listHistory, type Change, type Part, type Story } from './data'
 import { msg } from './Library'
 import { isTamil, fmtTime } from './util'
 import { askClaude, claudeLinked } from './claudeLink'
@@ -10,7 +10,7 @@ import { scenesOf } from './Chapter'
 import {
   BOOK_STATUSES, deleteBook, listBooks, saveBook, type Book,
   clashes, deleteCharacter, deleteIssue, getPlan, ISSUE_KINDS, listCharacters, listIssues, saveCharacter, saveIssue, savePlan,
-  getCheck, saveCheck, type CheckItem, type StoryCheck,
+  getCheck, saveCheck, listPlanVersions, type PlanVersion, type CheckItem, type StoryCheck,
   type Character, type Issue, type Plan,
 } from './studio'
 
@@ -29,7 +29,7 @@ export function PlanView({ story, parts }: { story: Story; parts: Part[] }) {
   useEffect(() => { getPlan(story.id).then(p => { setPlan(p); setText(p.text) }, e => setErr(msg(e))); getCheck(story.id).then(setCheck, () => {}) }, [story.id, story.updatedAt])
   if (!plan) return <p className="muted">{err || 'Loading the plan…'}</p>
   const dirty = text !== plan.text
-  const save = async (t = text, prev = plan.text) => { setSaving(true); try { await savePlan(story.id, t, prev || undefined); setPlan({ text: t, prevText: prev, updatedAt: Date.now() }); setText(t) } catch (e) { setErr(msg(e)) } setSaving(false) }
+  const save = async (t = text, prev = plan.text, note?: string) => { setSaving(true); try { await savePlan(story.id, t, prev || undefined, note); setPlan({ text: t, prevText: prev, updatedAt: Date.now() }); setText(t) } catch (e) { setErr(msg(e)) } setSaving(false) }
   const chapters = parts.filter(p => p.kind === 'chapter' && !p.archived)
 
   const sync = async () => {
@@ -59,16 +59,19 @@ Reply with only a JSON object: {"plan": string, "items": [{"type": "issue" | "su
       }))
       const c: StoryCheck = { at: Date.now(), plan: typeof v.plan === 'string' && v.plan.trim() ? v.plan.trim() : undefined, planState: 'pending', items, note: cut ? 'The story was too long to send whole; Claude read the first part.' : undefined }
       await saveCheck(story.id, c); setCheck(c)
+      await logChange(story.id, `Synced the story with Claude: ${items.length} item${items.length === 1 ? '' : 's'} to check${c.plan ? ' and a refreshed plan' : ''}`)
     } catch (e) { setErr(msg(e)) } finally { setBusy('') }
   }
   const setItem = async (it: CheckItem, state: CheckItem['state']) => {
     if (!check) return
-    if (state === 'accepted') await saveIssue(story.id, { title: it.title, detail: it.detail, kind: it.type === 'suggestion' ? 'other' : it.kind || 'other', chapterId: it.chapterId, status: 'open', at: Date.now() })
+    if (state === 'accepted') await saveIssue(story.id, { title: it.title, detail: it.detail, kind: it.type === 'suggestion' ? 'other' : it.kind || 'other', chapterId: it.chapterId, status: 'open', at: Date.now() }, `Accepted from Sync story: ${it.title}`)
+    else if (state === 'dismissed') await logChange(story.id, `Dismissed from Sync story: ${it.title}`)
     const c = { ...check, items: check.items.map(x => x.id === it.id ? { ...x, state } : x) }; await saveCheck(story.id, c); setCheck(c)
   }
   const setPlanState = async (state: 'accepted' | 'dismissed') => {
     if (!check) return
-    if (state === 'accepted' && check.plan) await save(check.plan, plan.text)
+    if (state === 'accepted' && check.plan) await save(check.plan, plan.text, 'Used the plan from Sync story')
+    else if (state === 'dismissed') await logChange(story.id, 'Kept my plan, dismissed the synced plan')
     const c = { ...check, planState: state }; await saveCheck(story.id, c); setCheck(c)
   }
   const pending = check?.items.filter(i => i.state === 'pending') ?? []
@@ -111,10 +114,64 @@ Reply with only a JSON object: {"plan": string, "items": [{"type": "issue" | "su
       {err && <p className="error">{err}</p>}
       <div className="bar">
         <span>{text.split(/\s+/).filter(Boolean).length.toLocaleString()} words</span>
-        {plan.prevText && <button className="btn ghost sm" onClick={() => { if (confirm('Go back to the previous plan? The current one becomes the previous one.')) save(plan.prevText!, plan.text) }}>Restore previous plan</button>}
         <span className="grow" />
         <button className="btn primary" disabled={!dirty || saving} onClick={() => save()}>{saving ? 'Saving…' : 'Save plan'}</button>
       </div>
+      <PlanVersions story={story} now={plan.text} stamp={plan.updatedAt} onRestore={v => {
+        if (dirty && !confirm('Your plan has unsaved changes. Restoring replaces them. Go on?')) return
+        if (confirm(`Restore the plan from ${fmtTime(v.savedAt)}? The plan you have now is kept as a version too.`)) save(v.text, plan.text, `Restored the plan from ${fmtTime(v.savedAt)}`)
+      }} />
+    </div>
+  )
+}
+
+/** Every earlier plan, newest first, each with what replaced it. */
+function PlanVersions({ story, now, stamp, onRestore }: { story: Story; now: string; stamp?: number; onRestore: (v: PlanVersion) => void }) {
+  const [list, setList] = useState<PlanVersion[] | null>(null)
+  const [sel, setSel] = useState<PlanVersion | null>(null)
+  useEffect(() => { listPlanVersions(story.id).then(setList, () => setList([])) }, [story.id, stamp])
+  if (!list) return null
+  return (
+    <details className="planversions" open={false}>
+      <summary className="subh2">Plan versions · {list.length}</summary>
+      {!list.length ? <p className="muted small">No earlier plans yet. Each time the plan changes, the one it replaces is kept here.</p> : (
+        <div className="versions">
+          <ul className="vlist">{list.map(v => <li key={v.id}><button className={sel?.id === v.id ? 'on' : ''} onClick={() => setSel(v)}>{fmtTime(v.savedAt)}<small>{v.text.split(/\s+/).filter(Boolean).length.toLocaleString()} words{v.note ? ` · ${v.note}` : ''}</small></button></li>)}</ul>
+          {sel && <div className="vview">
+            <div className="row"><button className="btn" onClick={() => navigator.clipboard?.writeText(sel.text)}>Copy</button><button className="btn primary" disabled={sel.text === now} onClick={() => onRestore(sel)}>Restore this plan</button></div>
+            <pre className="plain">{sel.text}</pre>
+          </div>}
+        </div>
+      )}
+    </details>
+  )
+}
+
+/** Every change to the story, newest first: saves, Story Assistant changes, syncs, issues, plan changes. */
+export function HistoryView({ story, parts }: { story: Story; parts: Part[] }) {
+  const [list, setList] = useState<Change[] | null>(null)
+  const [err, setErr] = useState('')
+  const [q, setQ] = useState('')
+  useEffect(() => { listHistory(story.id).then(setList, e => { setErr(msg(e)); setList([]) }) }, [story.id, story.updatedAt])
+  if (!list) return <p className="muted">Loading the history…</p>
+  const shown = list.filter(c => !q || c.what.toLowerCase().includes(q.toLowerCase()))
+  const days = new Map<string, Change[]>()
+  for (const c of shown) { const d = new Date(c.at).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }); days.set(d, [...(days.get(d) ?? []), c]) }
+  const title = (id?: string) => parts.find(p => p.id === id)
+  return (
+    <div className="historyview">
+      <h1 className="ptitle2">History</h1>
+      <p className="muted small">Every change to this story, newest first. Chapter text you replaced is under each chapter's Versions, and earlier plans are under Story plan.</p>
+      {err && <p className="error">{err}</p>}
+      {list.length > 0 && <input className="search" placeholder="Search the history" value={q} onChange={e => setQ(e.target.value)} />}
+      {!list.length && !err && <p className="muted">No changes logged yet. From now on each save, sync and Story Assistant change shows up here.</p>}
+      {[...days].map(([d, cs]) => (
+        <section key={d} className="hday"><h2 className="subh2">{d}</h2>
+          <ul className="hlist">{cs.map(c => { const p = title(c.partId); return (
+            <li key={c.id}><span className="tiny muted">{new Date(c.at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</span>
+              <span>{c.what}</span>{p && !p.archived && <a className="tiny" href={`#/s/${enc(story.id)}/${enc(p.id)}`}>open</a>}</li>) })}</ul>
+        </section>
+      ))}
     </div>
   )
 }
