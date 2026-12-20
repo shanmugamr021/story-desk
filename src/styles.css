@@ -723,3 +723,5 @@ label.inl { display: inline-flex; align-items: center; gap: 6px; margin: 0; font
 .toc-list li a { font-weight: 600 }
 .toc-list li.planned { border-style: dashed; background: transparent }
 .toc-list li.open { border-style: dotted; background: transparent }
+.toc-list { counter-reset: toc; list-style: none; padding-left: 0 }
+.toc-list li::before { counter-increment: toc; content: counter(toc); min-width: 24px; height: 24px; border-radius: 50%; background: var(--panel2); color: var(--muted); display: inline-grid; place-items: center; font-size: .8rem; flex: 0 0 auto }
