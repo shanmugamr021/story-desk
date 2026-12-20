@@ -1,6 +1,10 @@
 // What changed in Story Desk, newest first. Add an entry with each release; the footer shows the top version.
 export interface Release { version: string; date: string; title: string; items: string[] }
 export const RELEASES: Release[] = [
+  { version: '1.27', date: '2026-12-20', title: 'A two-way Story Assistant', items: [
+    "Apply on an issue card puts it in that story's Issues list (it now says Added to Issues), and Apply all issues adds a whole batch in one press.",
+    'Type your own suggestion in the chat: Claude says whether it works, sharpens it if it can, and turns it into cards you can apply or skip. It also offers its own suggestions as cards.',
+  ] },
   { version: '1.26', date: '2026-12-20', title: 'Each story its own timeline, and books as books', items: [
     "Every story's Timeline is its own: Build from the story lays out its periods, places and events with chapters pinned. The five lands template is only for Five Lands.",
     'Open the book on a Home card shows the collection as a book: the title story first, then the others and the planned ones, up to its target.',

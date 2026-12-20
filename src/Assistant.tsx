@@ -28,7 +28,8 @@ export const ROLE = `You are the Story Assistant inside Story Desk: a senior nov
 Hold a high bar. Be candid and specific, never flattering. Ground every point in the story text you are given; say so when you need a chapter you have not seen.
 Keep names exactly as written. In Tamil script, Shanmathi is ஷண்மதி and Thanjai Prakash is தஞ்சை ப்ரகாஷ்.
 Every character must be unique across all of Shan's stories: point out when a new or existing character's name, look or traits repeat another's.
-Answer in the language Shan writes in (English by default, Tamil if he writes Tamil).`
+Answer in the language Shan writes in (English by default, Tamil if he writes Tamil).
+Two-way suggestions, in every mode: give your own suggestions freely when they would help, each as a concrete proposal card. When Shan offers his own suggestion or idea ("what if...", "I think...", "let's..."), take it seriously: say plainly whether it works and why, improve it if it can be better (say what you changed), and then turn it into proposal cards (add_issue, add_scene, rewrite_chapter, set_plan and so on) so he can Apply or Skip. Never just agree without a card he can apply.`
 
 export const MODE_RULES: Record<Mode, string> = {
   ask: 'Shan is asking about his own story, often after a break, to get back into it. Answer from the full story text, plan, issues and pending items given below: what happens, who is who, where threads stand, why an issue matters and how it could be fixed. Quote or point to the chapter when useful. Be clear and direct. Do not propose changes unless he asks for one; then use proposals as usual.',
@@ -145,7 +146,7 @@ export function StoryAssistant({ story, parts, cur, onChanged, onClose }: { stor
 
   async function apply(m: ChatMsg, i: number) {
     const p = m.proposals![i]
-    const target = 'chapter_id' in p ? p.chapter_id : undefined
+    const target = 'chapter_id' in p && p.type !== 'add_issue' ? p.chapter_id : undefined
     if (target && cur?.id === target && dirtyRef.current && !confirm('This chapter has unsaved changes, which this change would replace. Apply anyway?')) return
     setErr(''); setBusy(true)
     try {
@@ -199,6 +200,13 @@ export function StoryAssistant({ story, parts, cur, onChanged, onClose }: { stor
       onChanged()
     } catch (e) { setErr(msg(e)) } finally { setBusy(false) }
   }
+  async function applyAllIssues(m: ChatMsg) {
+    for (let i = 0; i < (m.proposals?.length ?? 0); i++) {
+      const p = m.proposals![i]
+      if (p.type !== 'add_issue' || m.done?.[i]) continue
+      await apply(m, i)
+    }
+  }
   async function skip(m: ChatMsg, i: number) {
     await markProposal(story.id, m.id, i, 'skipped')
     setMsgs(l => l && l.map(x => x.id === m.id ? { ...x, done: { ...x.done, [i]: 'skipped' } } : x))
@@ -232,13 +240,15 @@ export function StoryAssistant({ story, parts, cur, onChanged, onClose }: { stor
         {msgs?.map(m => (
           <div key={m.id} className={`ai-msg ${m.role === 'user' ? 'me' : 'claude'}`}>
             <div className="ai-text">{m.text}</div>
+            {(() => { const n = m.proposals?.filter((p, i) => p.type === 'add_issue' && !m.done?.[i]).length ?? 0
+              return n > 1 && <div className="row tight ai-all"><button className="btn primary sm" disabled={busy} onClick={() => applyAllIssues(m)}>Apply all issues ({n})</button><span className="muted tiny">They go to this story's Issues list.</span></div> })()}
             {m.proposals?.map((p, i) => {
               const d = describe(p), st = m.done?.[i]
               return (
                 <div key={i} className={`proposal ${st ?? ''}`}>
                   <div className="p-head">{d.head}</div>
                   {d.body && <details><summary>Show</summary><div className="p-body">{d.body}</div></details>}
-                  {st ? <div className="muted tiny">{st === 'applied' ? 'Applied' : 'Skipped'}</div>
+                  {st ? <div className="muted tiny">{st === 'applied' ? (p.type === 'add_issue' ? 'Added to Issues' : 'Applied') : 'Skipped'}</div>
                     : <div className="row tight"><button className="btn primary sm" disabled={busy} onClick={() => apply(m, i)}>Apply</button><button className="btn ghost sm" disabled={busy} onClick={() => skip(m, i)}>Skip</button></div>}
                 </div>
               )
@@ -250,7 +260,7 @@ export function StoryAssistant({ story, parts, cur, onChanged, onClose }: { stor
       </div>
       {err && <p className="error small">{err}</p>}
       <div className="ai-input">
-        <textarea ref={box} value={text} onChange={e => setText(e.target.value)} rows={3} placeholder={mode === 'play' ? 'What happens in the next scene?' : 'Ask the Story Assistant'}
+        <textarea ref={box} value={text} onChange={e => setText(e.target.value)} rows={3} placeholder={mode === 'play' ? 'What happens in the next scene?' : 'Ask, or type your own suggestion: I\'ll refine it into cards you can apply'}
           onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send() } }} />
         <div className="row tight">
           <label className="check muted tiny"><input type="checkbox" checked={careful} onChange={e => setCareful(e.target.checked)} /> Careful (slower, best model)</label>
