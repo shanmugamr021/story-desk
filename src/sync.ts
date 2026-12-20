@@ -10,7 +10,7 @@ export const SUB = ['parts', 'history', 'chat', 'issues', 'planVersions', 'art',
 type D = { id: string; data: any; versions?: D[] }
 export interface Snapshot { format: 'story-desk-full-backup-1'; exportedAt: number; from?: string; top: Record<string, D[]>; stories: (D & { sub: Record<string, D[]> })[] }
 const DB = () => { const d = getDb(); if (!d) throw new Error('Storage is not ready.'); return d }
-const list = async (...p: string[]): Promise<D[]> => (await getDocs(collection(DB() as any, ...p))).docs.map((d: any) => ({ id: d.id, data: d.data() }))
+const list = async (...p: string[]): Promise<D[]> => (await getDocs(collection(DB() as any, p.join('/')))).docs.map((d: any) => ({ id: d.id, data: d.data() }))
 
 export async function snapshot(from: string, onStep?: (t: string) => void): Promise<Snapshot> {
   const out: Snapshot = { format: 'story-desk-full-backup-1', exportedAt: Date.now(), from, top: {}, stories: [] }
@@ -45,7 +45,7 @@ export async function mergeIn(remote: Snapshot, local: Snapshot, onStep?: (i: nu
   const mine = flatten(local), theirs = flatten(remote)
   const todo = [...theirs].filter(([p, d]) => { if (p === 'settings/sync') return false; const l = mine.get(p); return l === undefined || stamp(d) > stamp(l) })
   let i = 0
-  for (const [p, d] of todo) { onStep?.(i++, todo.length); await setDoc(doc(DB() as any, ...p.split('/') as [string]), d) }
+  for (const [p, d] of todo) { onStep?.(i++, todo.length); await setDoc(doc(DB() as any, p), d) }
   return { added: todo.filter(([p]) => !mine.has(p)).length, updated: todo.filter(([p]) => mine.has(p)).length }
 }
 
