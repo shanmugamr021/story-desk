@@ -230,9 +230,9 @@ export function StoryAssistant({ story, parts, cur, onChanged, onClose }: { stor
       </div>
       <p className="muted tiny ai-hint">{MODES.find(m => m.id === mode)!.hint}{(mode === 'play' || mode === 'review') && (cur?.kind === 'chapter' ? ` Open chapter: ${cur.title}.` : ' Open a chapter first.')}</p>
       {!linked && (
-        <div className="note slim">Claude answers through the Claude translator tab. {openedByTranslator()
+        <div className="note slim">{import.meta.env.MODE === 'claude' ? 'Claude is not available in this view. Open Story Desk in Claude.' : <>Claude answers through the Claude translator tab. {openedByTranslator()
           ? 'This tab lost its link: copy the translator link from the top bar, open it in a new tab and press "Open Story Desk linked to Claude".'
-          : <>Open the <a href={translatorUrl} target="_blank" rel="noopener">Claude translator</a> and press "Open Story Desk linked to Claude", then work in the tab it opens.</>}</div>
+          : <>Open the <a href={translatorUrl} target="_blank" rel="noopener">Claude translator</a> and press "Open Story Desk linked to Claude", then work in the tab it opens.</>}</>}</div>
       )}
       <div className="ai-log">
         {msgs === null && <p className="muted">Loading the chat…</p>}

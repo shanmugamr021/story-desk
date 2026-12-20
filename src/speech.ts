@@ -2,10 +2,18 @@
 // Two engines: the browser's own voices (free; Edge's "Online (Natural)" voices sound best), or Azure neural voices
 // with your own Azure Speech key and region, kept only in this browser's storage.
 
+import { IN_CLAUDE, cap } from './claude/runtime'
+
 export type Lang = 'ta' | 'en'
-export type Engine = 'browser' | 'azure'
+export type Engine = 'browser' | 'azure' | 'claude'
+/** Claude's own voices, used when Story Desk runs as a Claude page. */
+export const CLAUDE_VOICES = [{ id: 'buttery', label: 'Buttery' }, { id: 'airy', label: 'Airy' }, { id: 'glassy', label: 'Glassy' }, { id: 'rounded', label: 'Rounded' }]
+/* eslint-disable @typescript-eslint/no-explicit-any */
+let tts: any = null
+export const claudeVoiceReady = () => !!tts
+if (IN_CLAUDE) cap('tts').then(t => { tts = t })
 export interface VoiceSettings {
-  engine: Engine; rate: number
+  engine: Engine; rate: number; claudeVoice?: string
   browser: Partial<Record<Lang, string>>
   azure: { key: string; region: string; ta: string; en: string }
 }
@@ -15,7 +23,7 @@ export const AZURE_VOICES: Record<Lang, { id: string; label: string }[]> = {
 }
 const KEY = 'sd-voice-settings'
 export function loadSettings(): VoiceSettings {
-  const d: VoiceSettings = { engine: 'browser', rate: 1, browser: {}, azure: { key: '', region: '', ta: AZURE_VOICES.ta[0].id, en: AZURE_VOICES.en[0].id } }
+  const d: VoiceSettings = { engine: IN_CLAUDE ? 'claude' : 'browser', claudeVoice: '', rate: 1, browser: {}, azure: { key: '', region: '', ta: AZURE_VOICES.ta[0].id, en: AZURE_VOICES.en[0].id } }
   try { const s = JSON.parse(localStorage.getItem(KEY) || '{}'); return { ...d, ...s, browser: { ...d.browser, ...s.browser }, azure: { ...d.azure, ...s.azure } } } catch { return d }
 }
 export function saveSettings(s: VoiceSettings) { try { localStorage.setItem(KEY, JSON.stringify(s)) } catch { /* private mode */ } }
@@ -55,6 +63,8 @@ const esc = (s: string) => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt
 /** Speaks one piece of text at a time; stop() cancels whatever is playing or waiting. */
 export class Speaker {
   private token = 0
+  private ttsOff = false
+  private ttsOn = false
   private audio: HTMLAudioElement | null = null
   private cache = new Map<string, Promise<string>>()
   constructor(public s: VoiceSettings, public voices: SpeechSynthesisVoice[] = []) {}
@@ -76,6 +86,18 @@ export class Speaker {
   prefetch(text: string, lang: Lang) { if (this.s.engine === 'azure' && this.s.azure.key && this.s.azure.region) this.azureUrl(text, lang).catch(() => {}) }
   async speak(text: string, lang: Lang): Promise<void> {
     const t = ++this.token
+    if (this.s.engine === 'claude' && tts && !this.ttsOff) {
+      try {
+        this.ttsOn = true
+        await tts.speak(text.slice(0, 2000), { ...(this.s.claudeVoice ? { voice: this.s.claudeVoice } : {}), rate: Math.max(0.7, Math.min(1.5, this.s.rate)), language: lang })
+        return
+      } catch (e: any) {
+        if (t !== this.token || e?.code === 'viewer_stopped' || e?.code === 'cancelled') return
+        if (e?.code === 'not_granted') this.ttsOff = true
+        else if (e?.code === 'rate_limited') throw new Error('Claude\'s voice is busy. Wait a moment, then press play again.')
+        else if (e?.code !== 'busy') throw new Error('Claude\'s voice stopped. Press play to try again.')
+      } finally { this.ttsOn = false }
+    }
     if (this.s.engine === 'azure' && this.s.azure.key && this.s.azure.region) {
       const url = await this.azureUrl(text, lang)
       if (t !== this.token) return
@@ -91,8 +113,8 @@ export class Speaker {
       })
     }
   }
-  pause() { if (this.audio && !this.audio.paused) this.audio.pause(); else speechSynthesis.pause() }
-  resume() { if (this.audio && this.audio.paused && !this.audio.ended) this.audio.play().catch(() => {}); else speechSynthesis.resume() }
-  stop() { this.token++; if (this.audio) { this.audio.pause(); this.audio = null } if ('speechSynthesis' in window) speechSynthesis.cancel() }
+  pause() { if (this.s.engine === 'claude' && tts && this.ttsOn) { try { tts.pause() } catch { /* fine */ } return } if (this.audio && !this.audio.paused) this.audio.pause(); else speechSynthesis.pause() }
+  resume() { if (this.s.engine === 'claude' && tts && this.ttsOn) { try { tts.resume() } catch { /* fine */ } return } if (this.audio && this.audio.paused && !this.audio.ended) this.audio.play().catch(() => {}); else speechSynthesis.resume() }
+  stop() { this.token++; if (tts && this.ttsOn) { try { tts.stop() } catch { /* fine */ } } if (this.audio) { this.audio.pause(); this.audio = null } if ('speechSynthesis' in window) speechSynthesis.cancel() }
   get busy() { return this.token }
 }

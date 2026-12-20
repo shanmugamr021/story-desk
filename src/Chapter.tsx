@@ -109,7 +109,7 @@ export function ChapterView({ story, part, sceneId, onSaved }: { story: Story; p
       rows: rows.map(({ r, from }) => ({ id: r.id, type: r.type, from, text: from === 'en' ? r.en : r.ta })) })
     const base = { sceneId: scene.id, count: rows.length, paste: false, text: '', note: '' }
     if (claudeLinked()) {
-      setTr({ ...base, copied: false, auto: true, note: 'Claude is translating… (the first time, allow Claude in the translator tab)' })
+      setTr({ ...base, copied: false, auto: true, note: import.meta.env.MODE === 'claude' ? 'Claude is translating… (the first time, Claude asks to be allowed)' : 'Claude is translating… (the first time, allow Claude in the translator tab)' })
       translateViaClaude(JSON.parse(payload), (d, t) => setTr(x => x && x.auto ? { ...x, note: `Claude is translating… ${Math.min(d, t)} of ${t}` } : x))
         .then(rows => applyRows(rows), e => setTr(x => x && { ...x, note: msg(e) }))
       return
@@ -188,7 +188,7 @@ export function ChapterView({ story, part, sceneId, onSaved }: { story: Story; p
               </header>
               {tr?.sceneId === s.id && (
                 <div className="trpanel">
-                  {tr.auto ? <p>Sent {tr.count} paragraph{tr.count > 1 ? 's' : ''} to the Claude translator tab.</p> : <p>{tr.copied ? `Copied ${tr.count} paragraph${tr.count > 1 ? 's' : ''} for Claude.` : `Your browser didn't let me copy. Select the box below and copy it.`} {openedByTranslator() ? ' Go to your Claude translator tab, paste, press Translate, then Copy. Come back here and press Paste translations. To skip this next time, press "Open Story Desk linked to Claude" there.' : ' Open the translator, paste, press Translate, then Copy. Come back here and press Paste translations.'}</p>}
+                  {tr.auto ? <p>{import.meta.env.MODE === 'claude' ? `Claude is translating ${tr.count} paragraph${tr.count > 1 ? 's' : ''}.` : `Sent ${tr.count} paragraph${tr.count > 1 ? 's' : ''} to the Claude translator tab.`}</p> : <p>{tr.copied ? `Copied ${tr.count} paragraph${tr.count > 1 ? 's' : ''} for Claude.` : `Your browser didn't let me copy. Select the box below and copy it.`} {openedByTranslator() ? ' Go to your Claude translator tab, paste, press Translate, then Copy. Come back here and press Paste translations. To skip this next time, press "Open Story Desk linked to Claude" there.' : ' Open the translator, paste, press Translate, then Copy. Come back here and press Paste translations.'}</p>}
                   {!tr.auto && !tr.copied && tr.text && <textarea className="trbox" readOnly value={tr.text} onFocus={e => e.currentTarget.select()} />}
                   {!tr.auto && <div className="row">
                     {!openedByTranslator() && <a className="btn primary sm" href={translatorUrl} target="_blank" rel="noopener">Open the Claude translator</a>}

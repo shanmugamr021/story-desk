@@ -102,7 +102,7 @@ Reply with only a JSON object: {"plan": string, "catchup": string, "items": [{"t
           <button className="btn primary" disabled={!!busy || !claudeLinked()} title={claudeLinked() ? '' : 'Link Claude first: open Story Desk from the Claude translator page'} onClick={sync}>{busy ? 'Syncing…' : 'Sync story'}</button>
         </div>
       </div>
-      {!claudeLinked() && <p className="note slim">Claude isn't linked in this tab. Open the Claude translator and press "Open Story Desk linked to Claude", then sync from the tab it opens.</p>}
+      {!claudeLinked() && import.meta.env.MODE !== 'claude' && <p className="note slim">Claude isn't linked in this tab. Open the Claude translator and press "Open Story Desk linked to Claude", then sync from the tab it opens.</p>}
       {busy && <div className="chat-thinking"><span className="chat-thinking-mark" aria-hidden><span /><span /><span /></span>{busy}</div>}
       {check?.plan && check.planState === 'pending' && (
         <div className="pending-plan">

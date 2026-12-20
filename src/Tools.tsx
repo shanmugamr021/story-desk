@@ -11,7 +11,7 @@ import { Cover, coverAuthor, coverTitle } from './Extras'
 import { listProjects, type Project } from './projects'
 import { isTamilPara } from './scenes'
 import { download, fmtDate, isTamil, safeName } from './util'
-import { AZURE_VOICES, getVoices, isNatural, loadSettings, rankVoices, saveSettings, Speaker, voiceLabel, type Lang, type VoiceSettings } from './speech'
+import { AZURE_VOICES, CLAUDE_VOICES, claudeVoiceReady, getVoices, isNatural, loadSettings, rankVoices, saveSettings, Speaker, voiceLabel, type Lang, type VoiceSettings } from './speech'
 import {
   BASE_RULES, CONT_ASK, TIMELINE_ASK, TL_COLORS, deleteContest, deleteReview, thinaiTemplate, getCont, getRules, getTimeline, listContests, listReviews, localCheck, newId,
   saveCont, saveContest, saveReview, saveRules, saveTimeline,
@@ -151,7 +151,7 @@ export function ListenPlayer({ paras, lang, onLang, onAt, onClose }: { paras: Pa
   const ranked = rankVoices(voices, lang)
   const bv = sp.current?.browserVoice(lang) ?? ranked[0]
   const azureOn = s.engine === 'azure' && !!s.azure.key && !!s.azure.region
-  const robotic = !azureOn && voices.length > 0 && !isNatural(bv, lang)
+  const robotic = s.engine !== 'claude' && !azureOn && voices.length > 0 && !isNatural(bv, lang)
   const preview = async () => { stop(); const sk = sp.current; if (!sk) return; try { await sk.speak(lang === 'ta' ? 'வணக்கம். இது என் கதையின் ஒரு பகுதி.' : 'Hello. This is how your story will sound.', lang) } catch (e) { setErr(msg(e)) } }
   return createPortal(
     <div className="player" role="region" aria-label="Listen">
@@ -171,8 +171,10 @@ export function ListenPlayer({ paras, lang, onLang, onAt, onClose }: { paras: Pa
       {robotic && !gear && <p className="tiny warn player-tip">These voices sound robotic. Open Story Desk in Microsoft Edge for natural voices, or add an Azure voice in ⚙.</p>}
       {gear && (
         <div className="player-gear">
-          <span className="seg sm"><button aria-pressed={s.engine === 'browser'} onClick={() => upd({ ...s, engine: 'browser' })}>Browser voices</button><button aria-pressed={s.engine === 'azure'} onClick={() => upd({ ...s, engine: 'azure' })}>Azure neural</button></span>
-          {s.engine === 'browser' ? (
+          <span className="seg sm">{(import.meta.env.MODE === 'claude' || claudeVoiceReady()) && <button aria-pressed={s.engine === 'claude'} onClick={() => upd({ ...s, engine: 'claude' })}>Claude voice</button>}<button aria-pressed={s.engine === 'browser'} onClick={() => upd({ ...s, engine: 'browser' })}>Browser voices</button><button aria-pressed={s.engine === 'azure'} onClick={() => upd({ ...s, engine: 'azure' })}>Azure neural</button></span>
+          {s.engine === 'claude' ? (
+            <label className="inl tiny">Voice<select value={s.claudeVoice ?? ''} onChange={e => upd({ ...s, claudeVoice: e.target.value })}><option value="">Your Claude voice</option>{CLAUDE_VOICES.map(v => <option key={v.id} value={v.id}>{v.label}</option>)}</select></label>
+          ) : s.engine === 'browser' ? (
             <label className="inl tiny">Voice<select value={bv?.name ?? ''} onChange={e => upd({ ...s, browser: { ...s.browser, [lang]: e.target.value } })}>{ranked.map(v => <option key={v.name} value={v.name}>{voiceLabel(v)}{isNatural(v, lang) ? ' ✓' : ''}</option>)}</select></label>
           ) : (
             <>
@@ -182,7 +184,7 @@ export function ListenPlayer({ paras, lang, onLang, onAt, onClose }: { paras: Pa
             </>)}
           <label className="inl tiny">Speed<select value={s.rate} onChange={e => upd({ ...s, rate: Number(e.target.value) })}>{[0.75, 0.9, 1, 1.1, 1.25, 1.5].map(r => <option key={r} value={r}>{r}×</option>)}</select></label>
           <button className="btn sm" onClick={preview}>Preview</button>
-          <p className="tiny muted">{s.engine === 'azure' ? 'Azure reads the chapter with your own Speech resource; the free tier covers about 500,000 characters a month. The key stays in this browser only. The text goes to Microsoft to be spoken.' : 'Voices marked ✓ sound natural. Edge has free natural voices for Tamil and English (Pallavi, Valluvar, Neerja, Prabhat); online voices send the text to Microsoft or Google to be spoken.'}</p>
+          <p className="tiny muted">{s.engine === 'claude' ? (claudeVoiceReady() ? 'Claude reads your story aloud. Pick a voice, or keep your own Claude voice.' : 'Claude\'s voice is not available in this view, so the browser\'s voices read instead.') : s.engine === 'azure' ? 'Azure reads the chapter with your own Speech resource; the free tier covers about 500,000 characters a month. The key stays in this browser only. The text goes to Microsoft to be spoken.' : 'Voices marked ✓ sound natural. Edge has free natural voices for Tamil and English (Pallavi, Valluvar, Neerja, Prabhat); online voices send the text to Microsoft or Google to be spoken.'}</p>
         </div>)}
     </div>,
     document.body,

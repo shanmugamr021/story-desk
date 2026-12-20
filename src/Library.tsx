@@ -109,15 +109,25 @@ function Tools({ empty, onDone }: { empty: boolean; onDone: () => void }) {
       onDone()
     } catch (e) { setErr(msg(e)); setStep('') }
   }
+  const backupDrive = async () => {
+    setErr(''); setStep('Making a full backup…')
+    try {
+      const m = await import('./claude/migrate')
+      const o = await m.fullExport(t => setStep(`Making a full backup… ${t}`))
+      setStep('Saving it to your Google Drive…')
+      await m.backupToDrive(JSON.stringify(o), `story-desk-full-backup-${new Date().toLocaleDateString('en-CA')}.json`)
+      setStep('Saved to your Google Drive, in My Stories.')
+    } catch (e) { setErr(msg(e)); setStep('') }
+  }
   const backup = async () => { setStep('Making the backup…'); download(`story-desk-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(await exportLibrary()), 'application/json'); setStep('Backup downloaded.') }
   return (
     <div className="panel">
       <h3>{empty ? 'Load your library' : 'Import and backup'}</h3>
-      {empty && <p>Your library is empty. Tap <b>Load from Google Drive</b> and pick <b>story-desk-library.json</b> from your My Stories folder to load all your stories.</p>}
-      <div className="row"><button className="btn primary" onClick={fromDrive}>Load from Google Drive</button></div>
+      {empty && <p>Your library is empty. Pick <b>story-desk-library.json</b> from your My Stories folder to load all your stories.</p>}
+      {import.meta.env.MODE !== 'claude' && <div className="row"><button className="btn primary" onClick={fromDrive}>Load from Google Drive</button></div>}
       <label className="file">Or pick a downloaded file<input type="file" accept=".json,application/json" onChange={e => pick(e.target.files?.[0])} /></label>
       <p className="muted small">Stories you already have are left as they are, so loading the same file twice is safe.</p>
-      {!empty && <button className="btn" onClick={backup}>Download a backup of everything</button>}
+      {!empty && (import.meta.env.MODE === 'claude' ? <button className="btn" onClick={backupDrive}>Save a full backup to Google Drive</button> : <button className="btn" onClick={backup}>Download a backup of everything</button>)}
       {step && <p>{step}</p>}
       {err && <p className="error">{err}</p>}
     </div>

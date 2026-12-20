@@ -4,3 +4,4 @@ dist
 import-data
 *.tsbuildinfo
 .upload
+dist-claude

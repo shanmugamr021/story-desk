@@ -13,6 +13,7 @@ import { Home } from './Home'
 import { PlayPage } from './Play'
 import { BookPage, ContestsPage, ExportPage, ReviewsPage } from './Tools'
 import { listInbox } from './inbox'
+import { ClaudeImport } from './claude/Bridge'
 
 /** #/ is the library, #/s/<story> a story, #/s/<story>/<part> a part of it, #/s/<story>/<part>/<scene> a scene in a chapter. */
 function useRoute() {
@@ -75,9 +76,9 @@ function Shell({ user, children }: { user?: User; children: React.ReactNode }) {
         </nav>}
         <ClaudeBadge />
         <ThemeToggle />
-        {user && <span className="who">{user.displayName ?? user.email}<button className="btn ghost sm" onClick={() => signOutNow()}>Sign out</button></span>}
+        {user && import.meta.env.MODE !== 'claude' && <span className="who">{user.displayName ?? user.email}<button className="btn ghost sm" onClick={() => signOutNow()}>Sign out</button></span>}
       </header>
-      <main>{children}</main>
+      <main><ClaudeImport />{children}</main>
       <footer className="foot"><span>Story Desk v{VERSION}</span><a href="#/whats-new">What's new</a></footer>
     </>
   )
@@ -87,6 +88,7 @@ function Shell({ user, children }: { user?: User; children: React.ReactNode }) {
 function ClaudeBadge() {
   const [, tick] = useState(0)
   useEffect(() => { const off = onLinkChange(() => tick(n => n + 1)); const t = setInterval(() => tick(n => n + 1), 3000); return () => { off(); clearInterval(t) } }, [])
+  if (import.meta.env.MODE === 'claude') return claudeLinked() ? <span className="badge ok" title="Claude is built into this page">Claude built in</span> : null
   if (claudeLinked()) return <span className="badge ok" title="Translate buttons send paragraphs to the Claude translator tab">Claude linked</span>
   if (openedByTranslator()) return <LinkLost />
   return null

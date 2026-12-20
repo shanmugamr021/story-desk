@@ -1,0 +1,27 @@
+name: Build the Claude page
+
+on:
+  push:
+    branches: [claude-page]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx tsc -b
+      - run: npx vite build --mode claude --config vite.claude.config.ts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: claude-page
+          path: dist-claude
+          retention-days: 30
