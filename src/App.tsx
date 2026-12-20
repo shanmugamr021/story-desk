@@ -60,19 +60,34 @@ export function App() {
   )
 }
 
+const NAV: [string, string][] = [['#/', 'Home'], ['#/stories', 'My stories'], ['#/characters', 'Characters'], ['#/books', 'Books'], ['#/play', 'Story Play'], ['#/contests', 'Contests']]
+/** Which top link the current page belongs to, so it shows as the active tab. Story pages count as My stories. */
+function navOf(h: string): string {
+  const p = h.replace(/^#/, '') || '/'
+  if (p === '/' || p === '') return '#/'
+  if (p.startsWith('/characters')) return '#/characters'
+  if (p.startsWith('/books')) return '#/books'
+  if (p.startsWith('/play')) return '#/play'
+  if (p.startsWith('/contests') || p.startsWith('/reviews')) return '#/contests'
+  if (p.startsWith('/inbox')) return '#/inbox'
+  if (p.startsWith('/stories') || p.startsWith('/s/') || p.startsWith('/book/') || p.startsWith('/export')) return '#/stories'
+  return ''
+}
+function useNav() {
+  const [h, setH] = useState(location.hash)
+  useEffect(() => { const f = () => setH(location.hash); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])
+  return navOf(h)
+}
+
 function Shell({ user, children }: { user?: User; children: React.ReactNode }) {
+  const on = useNav()
   return (
     <>
       <header className="top">
         <a href="#/" className="brand"><span className="logo" aria-hidden>✒</span> Story Desk</a>
         {user && <nav className="toplinks">
-          <a href="#/" className="toplink">Home</a>
-          <a href="#/stories" className="toplink">My stories</a>
-          <a href="#/characters" className="toplink">Characters</a>
-          <a href="#/books" className="toplink">Books</a>
-          <a href="#/play" className="toplink">Story Play</a>
-          <a href="#/contests" className="toplink">Contests</a>
-          <InboxLink />
+          {NAV.map(([href, label]) => <a key={href} href={href} className={`toplink${on === href ? ' active' : ''}`} aria-current={on === href ? 'page' : undefined}>{label}</a>)}
+          <InboxLink active={on === '#/inbox'} />
           {!openedByTranslator() && <a href={translatorUrl} className="toplink" target="_blank" rel="noopener">Claude translator ↗</a>}
         </nav>}
         {user && <SyncButton />}
@@ -110,10 +125,10 @@ function LinkLost() {
   )
 }
 
-function InboxLink() {
+function InboxLink({ active }: { active?: boolean }) {
   const [n, setN] = useState(0)
   useEffect(() => { const f = () => listInbox().then(l => setN(l.filter(i => i.state === 'pending').length), () => {}); f(); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])
-  return <a href="#/inbox" className="toplink">Inbox{n > 0 && <span className="count">{n}</span>}</a>
+  return <a href="#/inbox" className={`toplink${active ? ' active' : ''}`} aria-current={active ? 'page' : undefined}>Inbox{n > 0 && <span className="count">{n}</span>}</a>
 }
 
 function WhatsNew() {

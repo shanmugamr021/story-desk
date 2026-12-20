@@ -13,6 +13,7 @@ import { getToday, goodProgress, progressTasks, projectFor, saveToday, todayKey,
 import { askInChat } from './askBus'
 import { PlayCard } from './Play'
 import { fmtTime, isTamil } from './util'
+import { Menu } from './Menu'
 
 interface Todo { id: string; text: string; done?: boolean; at: number; doneAt?: number }
 const D = () => { const d = getDb(); if (!d) throw new Error('Not connected'); return d }
@@ -67,13 +68,13 @@ export function Home() {
   return (
     <div className="home wrap">
       <header className="homehead">
-        <div><h1 className="ptitle2">{hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'}, Shan</h1>
-          <p className="muted small">{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</p></div>
+        <div><span className="eyebrow">{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</span>
+          <h1 className="ptitle2">{hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'}, Shan</h1></div>
       </header>
       {err && <p className="error">{err}</p>}
       <TodayHour projects={projects} stories={stories} partsBy={partsBy} issuesBy={issuesBy} pendingBy={pendingBy} ready={!!projects.length && !!Object.keys(partsBy).length} />
 
-      <h2 className="sectionh">Books you're making</h2>
+      <h2 className="eyebrow sect">Books you're making</h2>
       <div className="projgrid">{projects.map(p => <ProjectCard key={p.id} p={p} stories={stories} partsBy={partsBy} onEdit={() => setEdit(p)} />)}</div>
       {edit && <ProjectEdit p={edit} stories={stories} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); loadAll() }} />}
 
@@ -150,26 +151,36 @@ function TodayHour({ projects, stories, partsBy, issuesBy, pendingBy, ready }: {
       if (v?.text && t) { const task: Task = { id: `claude-${Date.now()}`, text: v.text, why: v.why ?? 'Suggested by Claude for today.', href: p.storyIds[0] ? `#/s/${enc(p.storyIds[0])}` : '#/stories', projectId: p.id }; const nt = { ...t, task, taskId: task.id, done: false }; setT(nt); await saveToday(nt).catch(() => {}) }
     } catch { /* stays as it was */ } finally { setBusy(false) }
   }
-  const projOfTask = projects.find(p => p.id === t?.task?.projectId)
+  const taskStory = stories.find(x => x.id === t?.task?.storyId)
+  const projOfTask = projects.find(p => p.id === t?.task?.projectId) ?? (taskStory ? projects.find(p => p.storyIds.includes(taskStory.id)) : undefined)
+  const from = taskStory?.title ?? projOfTask?.title ?? proj?.title
+  const outside = !!(proj && t?.task && taskStory && !proj.storyIds.includes(taskStory.id))
+  const day = DAYS[new Date().getDay()]
   return (
     <section className="today">
-      <div className="today-top"><span className="today-tag">Today's one hour</span><span className="tiny muted">{DAYS[new Date().getDay()]} · {proj ? proj.title : any ? 'extra work on a free day' : 'rest day on your rhythm'}</span></div>
+      <div className="today-top">
+        <span className="eyebrow">Today's one hour</span>
+        <span className="today-meta" lang={from && isTamil(from) ? 'ta' : undefined}>{day}{proj || any ? (t?.task && !t.done && from ? ` · ${from}` : proj ? ` · ${proj.title}` : '') : ' · rest day'}</span>
+      </div>
       {!proj && !any ? <>
-        <p className="today-task">Rest today. Your rhythm keeps {DAYS[new Date().getDay()]} free.</p>
-        <button className="btn sm" onClick={() => setAny(true)}>Find writing work anyway</button>
+        <p className="today-task">Rest today. Your rhythm keeps {day} free.</p>
+        <button className="btn" onClick={() => setAny(true)}>Find writing work anyway</button>
       </> : !t || !ready ? <p className="muted">Finding today's task…</p> : t.done ? <>
         <p className="today-task">Done for today. Well played, Shan.</p>
-        <button className="btn ghost sm" onClick={() => move(false)}>Give me one more</button>
+        <button className="btn" onClick={() => move(false)}>Give me one more</button>
       </> : !t.task ? <p className="muted">Nothing left to suggest from your books. Add planned stories to a book, or ask Claude.</p> : <>
-        <p className="today-task">{t.task.text}</p>
+        <p className="today-task" lang={isTamil(t.task.text) ? 'ta' : undefined}>{t.task.text}</p>
+        <p className="small muted">{t.task.why}{outside ? ` Nothing in ${proj!.title} is far enough along yet, so this comes from another story.` : ''}</p>
         {t.task.issue && <IssueBrief task={t.task} parts={partsBy[t.task.storyId ?? ''] ?? []} />}
-        <p className="small muted">{t.task.why} This can be done in about an hour.{projOfTask && projOfTask.id !== proj?.id ? ` From ${projOfTask.title}.` : ''}</p>
-        <div className="row tight">
+        <div className="today-actions">
           <a className="btn primary" href={t.task.href}>Start</a>
-          <button className="btn" onClick={done}>Mark done</button>
-          <button className="btn ghost" onClick={() => move(true)}>Skip</button>
-          <button className="btn ghost" onClick={() => move(false)}>Find another</button>
-          <button className="btn ghost" disabled={busy || !claudeLinked()} title={claudeLinked() ? '' : 'Link Claude first'} onClick={suggest}>{busy ? 'Asking…' : 'Ask Claude for one'}</button>
+          <Menu label="More">
+            <button onClick={done}>Mark done</button>
+            <button onClick={() => move(true)}>Skip this one</button>
+            <button onClick={() => move(false)}>Find another</button>
+            <button disabled={busy || !claudeLinked()} title={claudeLinked() ? '' : 'Link Claude first'} onClick={suggest}>{busy ? 'Asking Claude…' : 'Ask Claude for one'}</button>
+          </Menu>
+          <span className="tiny muted">About an hour</span>
         </div>
       </>}
     </section>
@@ -200,16 +211,28 @@ function ProjectCard({ p, stories, partsBy, onEdit }: { p: Project; stories: Sto
   const pct = Math.round((pr.done / Math.max(1, pr.total)) * 100)
   const late = p.due && ymOf(pr.finishAt) > p.due
   const items = p.storyIds.map(id => stories.find(s => s.id === id)).filter(Boolean) as Story[]
+  const [open, setOpen] = useState(false)
+  const rows = [...items.map(s => ({ key: s.id, title: s.title, href: `#/s/${enc(s.id)}`, state: s.status })), ...(p.planned ?? []).map((t, i) => ({ key: 'p' + i, title: t, href: '', state: 'planned' }))]
   return (
     <section className="card proj">
-      <div className="row between tight"><span className="tag">{p.kind === 'novel' ? 'novel' : 'short story collection'}</span><span className="row tight"><a className="link small" href={`#/book/${enc(p.id)}`}>Open the book</a><a className="link small" href={`#/export/${enc(p.id)}`}>Manuscript</a><button className="link small" onClick={onEdit}>Edit</button></span></div>
-      <h3 className="proj-title" lang={isTamil(p.title) ? 'ta' : undefined}>{p.title}</h3>
-      {p.note && <p className="small muted">{p.note}</p>}
-      <div className="proj-bar"><i style={{ width: `${pct}%` }} /></div>
-      <p className="small"><strong>{pr.done} of {pr.total} {pr.unit}</strong> · {p.days.length ? `${p.days.map(d => DAYS[d]).join(', ')}, one hour each` : 'no days set'}</p>
-      <p className={`small ${late ? 'warn' : 'muted'}`}>{pr.hoursLeft ? `At one hour a day on those days, the draft is done around ${pr.finishAt.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}${p.due ? ` (aim: ${new Date(p.due + '-01').toLocaleDateString(undefined, { month: 'long', year: 'numeric' })})` : ''}.` : 'Every planned piece is done.'}</p>
-      <ul className="proj-stories">{items.map(s => <li key={s.id}><a href={`#/s/${enc(s.id)}`} lang={isTamil(s.title) ? 'ta' : undefined}>{s.title}</a><span className={`tiny pill s-${s.status}`}>{s.status}</span></li>)}
-        {(p.planned ?? []).map((t, i) => <li key={'p' + i} className="planned"><span>{t}</span><span className="tiny pill">planned</span></li>)}</ul>
+      <div className="proj-head">
+        <span className="eyebrow">{p.kind === 'novel' ? 'Novel' : 'Story collection'}</span>
+        <Menu icon title={`More for ${p.title}`}>
+          <a href={`#/export/${enc(p.id)}`}>Manuscript</a>
+          <button onClick={onEdit}>Edit book</button>
+        </Menu>
+      </div>
+      <a className="proj-title" href={`#/book/${enc(p.id)}`} lang={isTamil(p.title) ? 'ta' : undefined}>{p.title}</a>
+      {p.note && <p className="small muted proj-note">{p.note}</p>}
+      <div className="proj-bar"><i className={late ? 'bad' : ''} style={{ width: `${pct}%` }} /></div>
+      <div className="proj-figs"><strong>{pr.done} of {pr.total} {pr.unit}</strong><span className={late ? 'warn' : 'muted'}>{pr.hoursLeft ? `Draft done ~${pr.finishAt.toLocaleDateString(undefined, { month: 'short', year: 'numeric' })}` : 'All planned pieces done'}</span></div>
+      <p className="tiny muted">{p.days.length ? `${p.days.map(d => DAYS[d]).join(', ')}, one hour each` : 'No writing days set'}{p.due ? ` · aim ${new Date(p.due + '-01').toLocaleDateString(undefined, { month: 'short', year: 'numeric' })}` : ''}</p>
+      {rows.length > 0 && <>
+        <ul className="qlist">{(open ? rows : rows.slice(0, 3)).map(r => <li key={r.key} className={r.state === 'planned' ? 'planned' : ''}>
+          {r.href ? <a href={r.href} lang={isTamil(r.title) ? 'ta' : undefined}>{r.title}</a> : <span lang={isTamil(r.title) ? 'ta' : undefined}>{r.title}</span>}
+          <span className={`qmeta s-${r.state}`}>{r.state}</span></li>)}</ul>
+        {rows.length > 3 && <button className="link small" onClick={() => setOpen(!open)}>{open ? 'Show fewer' : `Show all ${rows.length}`}</button>}
+      </>}
     </section>
   )
 }

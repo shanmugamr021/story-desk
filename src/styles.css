@@ -50,10 +50,34 @@
 [data-theme="quest"] .btn.primary:hover { background: #2b261d }
 [data-theme="quest"] .badge { background: #17140f; color: #fdfbf7; border-color: #17140f }
 [data-theme="quest"] .badge.ok, [data-theme="quest"] .badge.warn { color: #fdfbf7 }
-[data-theme="quest"] .toplink { padding: 6px 14px; border-radius: 999px; margin-left: 6px; color: var(--text) }
-[data-theme="quest"] .toplink:hover { background: var(--amber); color: #17140f }
-[data-theme="quest"] .toplinks { background: var(--panel2); border-radius: 999px; padding: 4px }
+[data-theme="quest"] .toplinks { background: #fff; border-radius: 999px; padding: 5px; box-shadow: 0 14px 34px -16px rgba(23,20,15,.28), 0 0 0 1px var(--line) }
+[data-theme="quest"] .toplink { padding: 7px 15px; border-radius: 999px; margin: 0; color: var(--text); font-weight: 600; font-size: 14px; text-decoration: none }
+[data-theme="quest"] .toplink:hover { background: var(--panel2) }
+[data-theme="quest"] .toplink.active { background: var(--amber); color: #17140f }
 [data-theme="quest"] main a:not(.btn):not(.toplink) { color: #8a5a00 }
+[data-theme="quest"] main a:not(.btn):not(.toplink):not(:hover) { text-decoration: none }
+[data-theme="quest"] button.link { color: #8a5a00; text-decoration: none; font-weight: 600 }
+[data-theme="quest"] button.link:hover { text-decoration: underline }
+[data-theme="quest"] .ptitle2, [data-theme="quest"] .lib-head h1, [data-theme="quest"] .overview h1, [data-theme="quest"] .wrap > h1, [data-theme="quest"] .wrap > header h1 { font-family: var(--sans); font-weight: 800; letter-spacing: -.03em }
+[data-theme="quest"] .ptitle2 { font-size: clamp(30px, 4.6vw, 44px); line-height: 1.08 }
+[data-theme="quest"] .lib-head h1, [data-theme="quest"] .wrap > h1 { font-size: clamp(26px, 3.6vw, 36px) }
+[data-theme="quest"] .sectionh, [data-theme="quest"] .group h4 { font: 700 11px var(--sans); letter-spacing: .14em; text-transform: uppercase; color: #8a6500 }
+[data-theme="quest"] .subh2 { font: 700 16px var(--sans); letter-spacing: -.01em }
+[data-theme="quest"] .tag { color: #8a6500; border: 0; background: var(--soft); font-weight: 700 }
+[data-theme="quest"] .chips button { background: #fff; border-color: var(--line); color: var(--text); font-weight: 600 }
+[data-theme="quest"] .chips button.on, [data-theme="quest"] .chips button[aria-pressed="true"] { background: var(--amber); border-color: var(--amber); color: #17140f }
+[data-theme="quest"] .tabs button.on { border-bottom-color: var(--amber) }
+[data-theme="quest"] .part-link.on { background: var(--soft); color: var(--text); font-weight: 600 }
+[data-theme="quest"] input, [data-theme="quest"] select, [data-theme="quest"] textarea { background: #fff; border-radius: 12px }
+[data-theme="quest"] input:focus, [data-theme="quest"] select:focus, [data-theme="quest"] textarea:focus { outline-color: var(--amber) }
+[data-theme="quest"] .card.story { transition: transform .15s var(--ease), box-shadow .15s, border-color .15s }
+[data-theme="quest"] .card.story:hover { border-color: var(--line); transform: translateY(-2px); box-shadow: var(--shadow) }
+[data-theme="quest"] .card.story h2, [data-theme="quest"] .card.story h3 { font: 700 17px/1.35 var(--sans) }
+[data-theme="quest"] .proj-title { font-family: var(--sans); font-weight: 800; letter-spacing: -.02em }
+[data-theme="quest"] .today { background: var(--panel2); border: 0; box-shadow: none }
+[data-theme="quest"] .today-task { font: 700 clamp(19px, 2.4vw, 24px)/1.35 var(--sans); letter-spacing: -.01em }
+[data-theme="quest"] .proj-bar i { background: var(--amber) }
+[data-theme="quest"] .top { border-bottom: 0 }
 [data-theme="editorial"] h1, [data-theme="editorial"] .ptitle2, [data-theme="editorial"] .overview h1, [data-theme="editorial"] .brand { font-family: var(--display); font-weight: 800; letter-spacing: -.01em }
 [data-theme="editorial"] .btn, [data-theme="editorial"] .card, [data-theme="editorial"] .parts { border-radius: 4px }
 [data-theme="editorial"] .btn.primary { text-transform: none; letter-spacing: .01em }
@@ -748,3 +772,38 @@ label.inl { display: inline-flex; align-items: center; gap: 6px; margin: 0; font
 .syncbtn { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; max-width: 340px }
 .syncbtn .tiny { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 @media (max-width: 760px) { .syncbtn .tiny { display: none } }
+
+/* Shared pieces for the simpler layout */
+.eyebrow { display: inline-flex; align-items: center; gap: 10px; font: 700 11px var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--accent2); margin: 0 }
+[data-theme="quest"] .eyebrow { color: #8a6500 }
+[data-theme="quest"] .eyebrow::before { content: ''; width: 28px; height: 2px; border-radius: 2px; background: var(--amber) }
+.eyebrow.sect { display: flex; margin: 30px 0 12px }
+.menu { position: relative; display: inline-block }
+.menu > summary { list-style: none; cursor: pointer }
+.menu > summary::-webkit-details-marker { display: none }
+.menu-caret { font-size: 10px; opacity: .6 }
+.menu-dots { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 999px; color: var(--muted); font: 700 18px/1 var(--sans) }
+.menu-dots:hover, .menu[open] > .menu-dots { background: var(--panel2); color: var(--text) }
+.menu-list { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 190px; display: grid; padding: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow) }
+.today-actions .menu-list { left: 0; right: auto }
+.menu-list > a, .menu-list > button { display: block; text-align: left; padding: 8px 12px; border-radius: 9px; border: 0; background: none; color: var(--text) !important; font: 500 14px var(--sans); text-decoration: none; cursor: pointer; white-space: nowrap }
+.menu-list > a:hover, .menu-list > button:hover:not(:disabled) { background: var(--hover) }
+.menu-list > button:disabled { opacity: .45; cursor: not-allowed }
+.today-top { justify-content: space-between }
+.today-meta { font: 600 13px var(--sans); color: var(--muted) }
+.today-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 16px }
+.proj-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: -2px }
+a.proj-title { display: block; color: var(--text) !important; text-decoration: none; overflow-wrap: anywhere }
+a.proj-title:hover { text-decoration: underline }
+.proj-note { margin: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden }
+.proj-figs { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; flex-wrap: wrap }
+.qlist { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 6px }
+.qlist li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; font-size: 14px }
+.qlist li > a, .qlist li > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.qlist li.planned > span:first-child { color: var(--muted); font-style: italic }
+.qmeta { flex: none; font-size: 12px; color: var(--muted) }
+.qmeta.s-drafting, .qmeta.s-revising { color: #8a6500 }
+.qmeta.s-finished, .qmeta.s-submitted, .qmeta.s-published { color: var(--ok) }
+[data-theme="quest"] .proj .qlist li { background: var(--bg) }
+[data-theme="quest"] .sum { -webkit-line-clamp: 3 }
+[data-theme="quest"] .card.story { gap: 8px; padding: 18px }

@@ -30,12 +30,12 @@ export function Library() {
     <div className="wrap">
       <div className="lib-head">
         <div>
+          <span className="eyebrow">{list.length} stories · {total.toLocaleString()} words</span>
           <h1>My stories</h1>
-          <p className="muted">{list.length} stories · {total.toLocaleString()} words</p>
         </div>
         <div className="row">
           <button className="btn primary" onClick={() => setAdding(true)}>New story</button>
-          <button className="btn" onClick={() => setTools(!tools)} aria-expanded={tools}>Import and backup</button>
+          <button className="btn ghost" onClick={() => setTools(!tools)} aria-expanded={tools}>Import and backup</button>
         </div>
       </div>
       {adding && <NewStory order={list.length + 1} onClose={() => setAdding(false)} />}
