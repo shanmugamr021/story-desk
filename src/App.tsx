@@ -1,0 +1,52 @@
+// Story Desk: your stories, read and edited in one place, kept in your own Firebase database.
+import { useEffect, useState } from 'react'
+import type { User } from 'firebase/auth'
+import { configured } from './config'
+import { signIn, signOutNow, watchUser } from './data'
+import { Library } from './Library'
+import { StoryPage } from './StoryPage'
+
+/** #/ is the library, #/s/<story> a story, #/s/<story>/<part> a part of it. */
+function useRoute() {
+  const [h, setH] = useState(location.hash)
+  useEffect(() => { const f = () => setH(location.hash); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])
+  const m = h.match(/^#\/s\/([^/]+)(?:\/([^/]+))?/)
+  return m ? { story: decodeURIComponent(m[1]), part: m[2] ? decodeURIComponent(m[2]) : undefined } : { story: undefined, part: undefined }
+}
+export const go = (story?: string, part?: string) => { location.hash = story ? `#/s/${encodeURIComponent(story)}${part ? '/' + encodeURIComponent(part) : ''}` : '#/' }
+
+export function App() {
+  const [user, setUser] = useState<User | null | undefined>(undefined)
+  const [err, setErr] = useState('')
+  const r = useRoute()
+  useEffect(() => watchUser(setUser), [])
+  if (!configured) return <Shell><div className="center card"><h1>Story Desk</h1><p>This app is not connected to its Firebase project yet.</p></div></Shell>
+  if (user === undefined) return <Shell><p className="center muted">Opening…</p></Shell>
+  if (!user) return (
+    <Shell>
+      <div className="center card signin">
+        <h1>Story Desk</h1>
+        <p>Your stories, novels and ideas, to read and edit anywhere. Only your own Google account can open them.</p>
+        <button className="btn primary" onClick={() => signIn().catch(e => setErr(String(e?.message ?? e)))}>Sign in with Google</button>
+        {err && <p className="error">{err}</p>}
+      </div>
+    </Shell>
+  )
+  return (
+    <Shell user={user}>
+      {r.story ? <StoryPage id={r.story} partId={r.part} /> : <Library />}
+    </Shell>
+  )
+}
+
+function Shell({ user, children }: { user?: User; children: React.ReactNode }) {
+  return (
+    <>
+      <header className="top">
+        <a href="#/" className="brand"><span className="logo" aria-hidden>✒</span> Story Desk</a>
+        {user && <span className="who">{user.displayName ?? user.email}<button className="btn ghost sm" onClick={() => signOutNow()}>Sign out</button></span>}
+      </header>
+      <main>{children}</main>
+    </>
+  )
+}
