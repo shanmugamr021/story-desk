@@ -13,6 +13,7 @@ import {
 import { msg } from './Library'
 import { emptyScene, textToScenes } from './scenes'
 import { diff, download, exportText, exportWord, fmtDate, fmtTime, isTamil, ONE, safeName } from './util'
+import { Menu } from './Menu'
 
 type Tab = 'read' | 'write' | 'versions'
 const enc = encodeURIComponent
@@ -155,26 +156,22 @@ function Overview({ story, parts, details, setDetails, onSaved }: { story: Story
   const first = chapters[0] ?? live[0]
   return (
     <div className="overview">
-      <span className="tag">{ONE[story.kind]}</span>
+      <span className="eyebrow">{ONE[story.kind]}</span>
       <h1 lang={ta ? 'ta' : undefined}>{story.title}</h1>
       {story.state && <p className="state">{story.state}</p>}
       {story.summary && <p className="sum big">{story.summary}</p>}
       <p className="meta">{[story.lang, story.status, `${chapters.length} chapters`, `${(story.words ?? 0).toLocaleString()} words`, nArch ? `${nArch} in archive` : '', `edited ${fmtDate(story.updatedAt)}`].filter(Boolean).join(' · ')}</p>
       {story.see && <p>This one lives inside another story: <a href={link(story.see)}>open it</a>.</p>}
+      <div className="row actions1">
+        {first && <a className="btn primary" href={link(story.id, first.id)}>{chapters.length ? 'Open the manuscript' : 'Open'}</a>}
+        <button className="btn" onClick={() => setDetails(!details)} aria-expanded={details}>Edit details</button>
+        {(live.length > 0 || story.folder) && <Menu label="Download">
+          {live.length > 0 && <><button onClick={() => exp('doc')}>Word file</button><button onClick={() => exp('txt')}>Text file</button></>}
+          {story.folder && /^https:\/\/(drive|docs)\.google\.com\//.test(story.folder) && <a href={story.folder} target="_blank" rel="noopener noreferrer">Drive backup ↗</a>}
+        </Menu>}
+      </div>
       <CatchUpCard story={story} parts={parts} />
       <CheckCard story={story} />
-      <div className="row">
-        {first && <a className="btn primary" href={link(story.id, first.id)}>{chapters.length ? 'Open the manuscript' : 'Open'}</a>}
-        <a className="btn" href={link(story.id, '_plan')}>Story plan</a>
-        <a className="btn" href={link(story.id, '_issues')}>Issues and to-do</a>
-        <a className="btn" href={link(story.id, '_history')}>History</a>
-        <a className="btn" href={link(story.id, '_characters')}>Characters</a>
-        <a className="btn" href={link(story.id, '_continuity')}>Continuity</a>
-        <a className="btn" href={link(story.id, '_timeline')}>Timeline</a>
-        <button className="btn" onClick={() => setDetails(!details)} aria-expanded={details}>Edit details</button>
-        {live.length > 0 && <><button className="btn" onClick={() => exp('doc')}>Word file</button><button className="btn" onClick={() => exp('txt')}>Text file</button></>}
-        {story.folder && /^https:\/\/(drive|docs)\.google\.com\//.test(story.folder) && <a className="btn ghost" href={story.folder} target="_blank" rel="noopener noreferrer">Drive backup</a>}
-      </div>
       {details && <Details story={story} onSaved={() => { setDetails(false); onSaved() }} />}
       {live.length > 0 && (
         <table className="ptable">

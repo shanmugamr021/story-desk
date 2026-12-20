@@ -82,18 +82,17 @@ export function Home() {
         {last && lastStory && <ChapterNow last={last} story={lastStory} />}
         <section className="card hcard">
           <h2 className="subh2">To-do</h2>
-          <form className="row tight" onSubmit={e => { e.preventDefault(); add() }}><input value={text} onChange={e => setText(e.target.value)} placeholder="Add something to do" /><button className="btn primary sm" disabled={!text.trim()}>Add</button></form>
+          <form className="row tight addrow" onSubmit={e => { e.preventDefault(); add() }}><input value={text} onChange={e => setText(e.target.value)} placeholder="Add something to do" /><button className="btn primary sm" disabled={!text.trim()}>Add</button></form>
           {list === null ? <p className="muted small">Loading…</p> : !list.length ? <p className="muted small">Nothing here yet.</p> : (
             <ul className="todos">{list.slice(0, 30).map(t => <li key={t.id} className={t.done ? 'done' : ''}>
               <label className="check"><input type="checkbox" checked={!!t.done} onChange={() => tick(t)} /> <span>{t.text}</span></label>
               <button className="icon" title="Delete" onClick={() => del(t)}>✕</button></li>)}</ul>
           )}
           {fromStories.length > 0 && <>
-            <h3 className="tiny muted hsub">From your stories</h3>
-            <ul className="hlinks">{fromStories.map(x => <li key={x.s!.id}>
-              <span lang={isTamil(x.s!.title) ? 'ta' : undefined}>{x.s!.title}</span>
-              {x.open > 0 && <a href={`#/s/${enc(x.s!.id)}/_issues`}>{x.open} open issue{x.open === 1 ? '' : 's'}</a>}
-              {x.pending > 0 && <a href={`#/s/${enc(x.s!.id)}/_plan`}>{x.pending} to check from sync</a>}
+            <h3 className="eyebrow hsub">From your stories</h3>
+            <ul className="qlist">{fromStories.map(x => <li key={x.s!.id}>
+              <a href={`#/s/${enc(x.s!.id)}/${x.open ? '_issues' : '_plan'}`} lang={isTamil(x.s!.title) ? 'ta' : undefined}>{x.s!.title}</a>
+              <span className="qmeta">{[x.open ? `${x.open} issue${x.open === 1 ? '' : 's'}` : '', x.pending ? `${x.pending} to check` : ''].filter(Boolean).join(' · ')}</span>
             </li>)}</ul>
           </>}
         </section>
@@ -105,7 +104,7 @@ export function Home() {
         </section>
         {writing.length > 0 && <section className="card hcard">
           <h2 className="subh2">Other stories in progress</h2>
-          <ul className="hstories">{writing.map(s => <StoryRow key={s.id} s={s} />)}</ul>
+          <ul className="qlist">{writing.map(s => <StoryRow key={s.id} s={s} />)}</ul>
           <a className="small" href="#/stories">All stories</a>
         </section>}
       </div>
@@ -170,7 +169,7 @@ function TodayHour({ projects, stories, partsBy, issuesBy, pendingBy, ready }: {
         <button className="btn" onClick={() => move(false)}>Give me one more</button>
       </> : !t.task ? <p className="muted">Nothing left to suggest from your books. Add planned stories to a book, or ask Claude.</p> : <>
         <p className="today-task" lang={isTamil(t.task.text) ? 'ta' : undefined}>{t.task.text}</p>
-        <p className="small muted">{t.task.why}{outside ? ` Nothing in ${proj!.title} is far enough along yet, so this comes from another story.` : ''}</p>
+        <p className="small muted">{t.task.why}{outside ? ` ${proj!.title} has nothing ready for an hour's work yet.` : ''}</p>
         {t.task.issue && <IssueBrief task={t.task} parts={partsBy[t.task.storyId ?? ''] ?? []} />}
         <div className="today-actions">
           <a className="btn primary" href={t.task.href}>Start</a>
@@ -271,10 +270,9 @@ function StoryRow({ s }: { s: Story }) {
   const [pace, setPace] = useState<{ perDay: number; daysWithData: number } | null>(null)
   useEffect(() => { getPace(s.id).then(d => setPace(paceOf(d)), () => {}) }, [s.id])
   return (
-    <li>
-      <a href={`#/s/${enc(s.id)}`} lang={isTamil(s.title) ? 'ta' : undefined}><strong>{s.title}</strong></a>
-      <span className="muted small"> · {s.status} · {(s.words ?? 0).toLocaleString()} words · {s.parts ?? 0} parts · edited {fmtTime(s.updatedAt)}</span>
-      {pace && <div className="tiny muted">{pace.perDay >= 1 ? `About ${Math.round(pace.perDay).toLocaleString()} words a day lately` : pace.daysWithData < 2 ? 'Your pace shows after a few days of saving' : 'No new words in the last two weeks'}</div>}
+    <li title={`${s.status} · ${s.parts ?? 0} parts · edited ${fmtTime(s.updatedAt)}`}>
+      <a href={`#/s/${enc(s.id)}`} lang={isTamil(s.title) ? 'ta' : undefined}>{s.title}</a>
+      <span className="qmeta">{(s.words ?? 0).toLocaleString()} words{pace && pace.perDay >= 1 ? ` · ${Math.round(pace.perDay).toLocaleString()}/day` : ''}</span>
     </li>
   )
 }
@@ -301,7 +299,7 @@ function ChapterNow({ last, story }: { last: { sid: string; story: string; pid: 
   }
   return (
     <section className="card hcard hnow">
-      <h2 className="subh2">Pick up where you left off</h2>
+      <span className="eyebrow">Pick up where you left off</span>
       <a className="hnow-title" href={`#/s/${enc(last.sid)}/${enc(last.pid)}`}><span lang={isTamil(last.part) ? 'ta' : undefined}>{last.part}</span> <span className="muted">· {last.story}</span></a>
       <p className="tiny muted">Opened {fmtTime(last.at)}</p>
       {ch && ch.kind === 'chapter' && <div className="figs">

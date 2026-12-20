@@ -807,3 +807,32 @@ a.proj-title:hover { text-decoration: underline }
 [data-theme="quest"] .proj .qlist li { background: var(--bg) }
 [data-theme="quest"] .sum { -webkit-line-clamp: 3 }
 [data-theme="quest"] .card.story { gap: 8px; padding: 18px }
+.proj { grid-template-columns: minmax(0, 1fr) }
+.proj > * { min-width: 0 }
+.proj > button.link { justify-self: start }
+.addrow { flex-wrap: nowrap } .addrow input { flex: 1; width: auto }
+.hcard .qlist { margin-bottom: 10px }
+[data-theme="quest"] .hnow { border-left: 1px solid var(--line); background: var(--panel2); border: 0; box-shadow: none }
+[data-theme="quest"] .hnow-title { font: 700 20px/1.35 var(--sans); margin: 10px 0 2px }
+[data-theme="quest"] .hnow-title span[lang="ta"] { font-family: 'Noto Sans Tamil', var(--sans) }
+[data-theme="quest"] .fig { border-left: 1px solid var(--line); box-shadow: none; border-radius: 12px }
+[data-theme="quest"] .playcard { border-top: 1px solid var(--line) }
+[data-theme="quest"] .hsub { margin: 18px 0 4px; letter-spacing: .14em }
+[data-theme="quest"] main a.card.story:not(.btn) { color: var(--text) }
+[data-theme="quest"] .state { color: #8a6500 }
+[data-theme="quest"] .catchup, [data-theme="quest"] .synccard { border: 1px solid var(--line); border-radius: 16px; box-shadow: none }
+[data-theme="quest"] .overview h1 { font-size: clamp(28px, 3.8vw, 40px); line-height: 1.1; margin: 10px 0 8px }
+[data-theme="quest"] .overview h1[lang="ta"] { line-height: 1.4 }
+.actions1 { margin: 16px 0 6px }
+[data-theme="quest"] .ptable th { text-transform: uppercase; letter-spacing: .1em; font-size: 11px }
+[data-theme="quest"] .parts { background: #fff }
+.card.char.warn { color: var(--text) }
+[data-theme="quest"] .chargroup > .sectionh { font: 700 17px var(--sans); letter-spacing: -.01em; text-transform: none; color: var(--text); margin: 30px 0 12px }
+[data-theme="quest"] .chargroup > .sectionh a { color: var(--text) !important }
+[data-theme="quest"] .card.char h3 { font: 700 18px var(--sans); letter-spacing: -.01em }
+[data-theme="quest"] .btn.ghost { border-color: transparent }
+[data-theme="quest"] .btn.ghost:hover { background: var(--panel2); border-color: transparent }
+[data-theme="quest"] .note.clashes { border-radius: 14px }
+[data-theme="quest"] .card.contest h3 a { color: var(--text) !important }
+[data-theme="quest"] .card.contest h3 a::after { content: ' ↗'; font-size: .7em; color: var(--muted) }
+[data-theme="quest"] .card.contest h3 { font-family: var(--sans); font-weight: 700 }

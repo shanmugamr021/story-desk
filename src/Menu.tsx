@@ -11,7 +11,7 @@ export function Menu({ label = 'More', title, icon = false, children }: { label?
   }, [])
   return (
     <details className="menu" ref={ref}>
-      <summary className={icon ? 'menu-dots' : 'btn ghost'} title={title ?? label} aria-label={title ?? label}>{icon ? '⋯' : <>{label} <span aria-hidden className="menu-caret">▾</span></>}</summary>
+      <summary className={icon ? 'menu-dots' : 'btn'} title={title ?? label} aria-label={title ?? label}>{icon ? '⋯' : <>{label} <span aria-hidden className="menu-caret">▾</span></>}</summary>
       <div className="menu-list" role="menu" onClick={e => { if ((e.target as HTMLElement).closest('a,button')) ref.current!.open = false }}>{children}</div>
     </details>
   )

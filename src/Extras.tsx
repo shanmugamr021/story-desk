@@ -4,6 +4,7 @@ import { ArtPanel } from './Art'
 import { listStories, logChange, listHistory, savePart, type Change, type Part, type Story } from './data'
 import { msg } from './Library'
 import { isTamil, fmtTime, diff } from './util'
+import { Menu } from './Menu'
 import { askClaude, claudeLinked } from './claudeLink'
 import { scenesText, textToScenes, type Scene } from './scenes'
 import { scenesOf } from './Chapter'
@@ -612,8 +613,7 @@ export function BooksPage() {
       </div>
       <div className="row tight booktools"><input value={q} onChange={e => setQ(e.target.value)} placeholder="Search books, authors or tags" />
         <span className="seg"><button aria-pressed={view === 'shelf'} onClick={() => pickView('shelf')}>Shelf</button><button aria-pressed={view === 'list'} onClick={() => pickView('list')}>List</button></span>
-        <a className="btn" href="#/reviews">Reviews</a>
-        <button className="btn" onClick={() => setImp(!imp)}>Import from Bookmory</button>
+        <Menu label="More"><a href="#/reviews">Book reviews</a><button onClick={() => setImp(!imp)}>Import from Bookmory</button></Menu>
         <button className="btn primary" onClick={() => setEdit({ title: '', author: '', status: 'to read' })}>Add book</button></div>
       <div className="row tight bookfilters">
         <label className="inl">Sort<select value={sort.by} onChange={e => setSort({ by: e.target.value, dir: ['title', 'author'].includes(e.target.value) ? 'asc' : 'desc' })}>
@@ -753,7 +753,7 @@ export function CheckCard({ story }: { story: Story }) {
   return (
     <div className="synccard">
       <div><strong>Story sync</strong><p className="tiny muted">{c ? `Last synced ${fmtTime(c.at)} · ${pending} waiting for you` : 'Not synced yet. Sync to get a refreshed plan, issues and suggestions.'}</p></div>
-      <a className="btn primary sm" href={`#/s/${enc(story.id)}/_plan`}>{c ? 'Open plan and pending items' : 'Sync on the Story plan page'}</a>
+      <a className="btn sm" href={`#/s/${enc(story.id)}/_plan`}>{c ? 'Open plan and pending items' : 'Sync on the Story plan page'}</a>
     </div>
   )
 }
