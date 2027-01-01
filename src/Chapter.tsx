@@ -11,6 +11,7 @@ import { ArtPanel } from './Art'
 import { listCharacters, listImages, type Img } from './studio'
 import { claudeLinked, openedByTranslator, translateViaClaude } from './claudeLink'
 import { diff, download, fmtTime, safeName } from './util'
+import { filmFile } from './film'
 import { ListenPlayer } from './Tools'
 
 type Tab = 'write' | 'read' | 'versions'
@@ -150,6 +151,14 @@ export function ChapterView({ story, part, sceneId, onSaved }: { story: Story; p
       download(name + '.doc', html, 'application/msword')
     }
   }
+  /** Film file: this chapter and the story's characters, for the Film planner page. */
+  const expFilm = async (l: Lang) => {
+    try {
+      const cast = await listCharacters().catch(() => [])
+      const file = filmFile(story, { id: part.id, title }, scenes, cast, l)
+      download(safeName(`${story.title} - ${title}`) + '.film.json', JSON.stringify(file, null, 2), 'application/json')
+    } catch (e) { setErr(e instanceof Error ? e.message : 'Could not make the film file.') }
+  }
   const words = scenesWords(scenes)
   const showEn = lang !== 'ta', showTa = lang !== 'en'
 
@@ -240,7 +249,7 @@ export function ChapterView({ story, part, sceneId, onSaved }: { story: Story; p
         <article className={`reader ${lang === 'ta' ? 'ta' : ''}`}>
           <h1 lang={isTamilPara(title) ? 'ta' : undefined}>{title}</h1>
           {picFor()[0] && <Illustration img={picFor()[0]} onOpen={() => setZoom(picFor()[0])} />}
-          <p className="meta">{words.toLocaleString()} words · <button className="link" onClick={() => exp('doc', lang)}>Word file</button> · <button className="link" onClick={() => exp('txt', lang)}>Text file</button> · <button className="link" aria-pressed={listen} onClick={() => showListen(!listen)}>🔊 Listen</button></p>
+          <p className="meta">{words.toLocaleString()} words · <button className="link" onClick={() => exp('doc', lang)}>Word file</button> · <button className="link" onClick={() => exp('txt', lang)}>Text file</button> · <button className="link" title="For the Film planner page" onClick={() => void expFilm(lang)}>Film file</button> · <button className="link" aria-pressed={listen} onClick={() => showListen(!listen)}>🔊 Listen</button></p>
           {listen && <ListenPlayer paras={hearParas} lang={hear} onLang={l => { setHear(l); localStorage.setItem('sd-hear', l) }} onAt={onAt} onClose={() => showListen(false)} />}
           {scenes.map(s => (
             <section key={s.id} id={'scene-' + s.id}>
