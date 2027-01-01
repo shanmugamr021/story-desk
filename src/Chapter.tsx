@@ -11,6 +11,8 @@ import { ArtPanel } from './Art'
 import { listCharacters, listImages, type Img } from './studio'
 import { claudeLinked, openedByTranslator, translateViaClaude } from './claudeLink'
 import { diff, download, fmtTime, safeName } from './util'
+import { WorldNotes } from './BibleForms'
+import { listWorlds, type World } from './worlds'
 import { describeSend, filmFile, saveStudioSettings, sendToStudio, studioSettings } from './film'
 import { ListenPlayer } from './Tools'
 
@@ -55,6 +57,8 @@ export function ChapterView({ story, part, sceneId, onSaved }: { story: Story; p
   const [saving, setSaving] = useState(false)
   const [err, setErr] = useState('')
   const [sendNote, setSendNote] = useState('')
+  const [worlds, setWorlds] = useState<World[]>([])
+  useEffect(() => { listWorlds().then(l => setWorlds(l.filter(w => w.storyIds.includes(story.id))), () => {}) }, [story.id])
   const base = useMemo(() => JSON.stringify(scenesOf(saved)), [saved])
   const dirty = title !== saved.title || JSON.stringify(scenes) !== base || !saved.scenes?.length || base !== JSON.stringify(saved.scenes)
   // Only your own edits hold you on the page; the automatic line joining alone doesn't.
@@ -189,6 +193,7 @@ export function ChapterView({ story, part, sceneId, onSaved }: { story: Story; p
         </div>
       </div>
       {err && <p className="error">{err}</p>}
+      {tab === 'write' && <WorldNotes worlds={worlds} />}
       {sendNote && <p className="note slim" role="status">{sendNote} <button className="link" onClick={() => setSendNote('')}>Hide</button></p>}
 
       {tab === 'write' && (

@@ -934,3 +934,13 @@ button.toplink { background: none; border: 0; cursor: pointer; font: 600 14px va
 .clear-pick { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px 10px; margin: 10px 0; display: flex; flex-direction: column; gap: 6px }
 .clear-pick legend { padding: 0 4px }
 .fixcard { padding: 14px 16px; margin-top: 10px }
+
+/* Writing bible (life story, worlds): moved from AI Director Studio */
+.bible { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; display: grid; gap: 6px }
+.bible > summary, .bible details > summary { cursor: pointer; font-weight: 600; color: var(--text); padding: 4px 0 }
+.bible-entry { display: grid; gap: 8px; padding: 6px 0 10px }
+.bible-rows { border: 1px dashed var(--line); border-radius: 8px; display: grid; gap: 6px; padding: 6px 10px }
+.bible-row { flex-wrap: wrap }
+.bible-row input { flex: 1 1 120px; min-width: 0 }
+.bible-item { border-left: 3px solid var(--line); padding-left: 10px; margin: 4px 0 }
+.bible-item > summary { font-weight: 500 }

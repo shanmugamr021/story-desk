@@ -5,7 +5,7 @@
 import { collection, doc, getDoc, getDocs, setDoc } from 'firebase/firestore'
 import { getDb } from './data'
 
-export const TOP = ['books', 'bookVersions', 'characters', 'images', 'todos', 'plays', 'inbox', 'projects', 'contests', 'reviews', 'settings', 'home']
+export const TOP = ['books', 'bookVersions', 'characters', 'worlds', 'images', 'todos', 'plays', 'inbox', 'projects', 'contests', 'reviews', 'settings', 'home']
 export const SUB = ['parts', 'history', 'chat', 'issues', 'planVersions', 'art', 'meta']
 type D = { id: string; data: any; versions?: D[] }
 export interface Snapshot { format: 'story-desk-full-backup-1'; exportedAt: number; from?: string; top: Record<string, D[]>; stories: (D & { sub: Record<string, D[]> })[] }

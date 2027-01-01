@@ -3,6 +3,7 @@
 import { addDoc, deleteField, collection, deleteDoc, doc, getDoc, getDocs, limit, orderBy, query, setDoc, where } from 'firebase/firestore'
 import { getDb as db, logChange } from './data'
 import { firebaseConfig } from './config'
+import type { CharacterBible } from './bible'
 
 const D = () => { if (!db()) throw new Error('Firebase is not set up yet.'); return db()! }
 const clean = <T extends object>(o: T) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T
@@ -72,7 +73,8 @@ export async function deleteIssue(sid: string, id: string) {
 }
 
 // Characters live across all stories, so a clash of name, look or traits shows up wherever it is.
-export interface Character { id: string; name: string; otherNames?: string; storyIds: string[]; role?: string; look?: string; traits?: string; voice?: string; notes?: string; artPrompt?: string; updatedAt: number }
+/** bible: the life story in sections (hometown, family, school…), moved from AI Director Studio; born: date of birth as written. */
+export interface Character { id: string; name: string; otherNames?: string; storyIds: string[]; role?: string; look?: string; traits?: string; voice?: string; notes?: string; artPrompt?: string; born?: string; bible?: CharacterBible; updatedAt: number }
 const chars = () => collection(D(), 'characters')
 export async function listCharacters(): Promise<Character[]> {
   const s = await getDocs(chars())

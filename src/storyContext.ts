@@ -4,13 +4,18 @@ import type { Part, Story } from './data'
 import { scenesOf } from './Chapter'
 import { scenesText } from './scenes'
 import { getCheck, getPlan, listCharacters, listIssues } from './studio'
+import { listWorlds } from './worlds'
+import { CHARACTER_SECTIONS, WORLD_SECTIONS, sectionText } from './bible'
 import type { Mode } from './Assistant'
 
 const cut = (s: string, n: number) => s.length > n ? s.slice(0, n) + ' …[cut]' : s
 
 export async function buildContext(story: Story, parts: Part[], mode: Mode, cur?: Part): Promise<string> {
   const chapters = parts.filter(p => p.kind === 'chapter' && !p.archived)
-    const [plan, issues, chars] = await Promise.all([getPlan(story.id), listIssues(story.id), listCharacters()])
+    const [plan, issues, chars, worlds] = await Promise.all([getPlan(story.id), listIssues(story.id), listCharacters(), listWorlds().catch(() => [])])
+    const myWorlds = worlds.filter(w => w.storyIds.includes(story.id))
+    const life = (c: (typeof chars)[number]) => CHARACTER_SECTIONS.map(s => { const t = sectionText(s, c.bible?.[s.k]); return t ? `${s.title}: ${t.replace(/\n/g, '; ')}` : '' }).filter(Boolean).join(' | ')
+    const worldText = cut(myWorlds.map(w => `WORLD ${w.name}${w.description ? `: ${w.description}` : ''}\n${WORLD_SECTIONS.flatMap(s => (w.sections[s.k] ?? []).map(e => `- ${s.title}: ${sectionText(s, e).replace(/\n/g, '; ')}`)).join('\n')}`).join('\n\n'), 30000)
     const mine = chars.filter(c => c.storyIds.includes(story.id)), others = chars.filter(c => !c.storyIds.includes(story.id))
     const list = chapters.map((p, i) => {
       const sc = scenesOf(p)
@@ -25,6 +30,6 @@ export async function buildContext(story: Story, parts: Part[], mode: Mode, cur?
 \nSTORY PLAN:\n${plan.text ? cut(plan.text, 25000) : '(no plan yet)'}
 \nCHAPTERS (in order):\n${list || '(no chapters yet)'}${open}${whole}${pend}
 \nOPEN ISSUES:\n${issues.filter(i => i.status === 'open').slice(0, 60).map(i => `- [${i.kind}] ${i.title}${i.chapterId ? ` (chapter_id ${i.chapterId})` : ''}`).join('\n') || '(none)'}
-\nCHARACTERS IN THIS STORY:\n${mine.map(c => `- [character_id ${c.id}] ${c.name}${c.role ? `, ${c.role}` : ''}${c.look ? `. Look: ${c.look}` : ''}${c.traits ? `. Traits: ${c.traits}` : ''}`).join('\n') || '(none recorded yet)'}
+\nCHARACTERS IN THIS STORY:\n${mine.map(c => `- [character_id ${c.id}] ${c.name}${c.role ? `, ${c.role}` : ''}${c.look ? `. Look: ${c.look}` : ''}${c.traits ? `. Traits: ${c.traits}` : ''}${c.born ? `. Born: ${c.born}` : ''}${life(c) ? `\n  Life story: ${cut(life(c), 2500)}` : ''}`).join('\n') || '(none recorded yet)'}${worldText ? `\n\nWORLD OF THIS STORY:\n${worldText}` : ''}
 \nCHARACTER NAMES IN SHAN'S OTHER STORIES (keep new characters distinct from these):\n${others.map(c => c.name).join(', ') || '(none)'}`
 }

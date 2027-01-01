@@ -5,6 +5,7 @@ import { go } from './App'
 import { ChapterView, dirtyRef, leaveOk, scenesOf } from './Chapter'
 import { StoryAssistant } from './Assistant'
 import { CatchUpCard, CharactersPage, CheckCard, HistoryView, IssuesView, PlanView } from './Extras'
+import { WorldsPage } from './WorldsPage'
 import { ContinuityView, TimelineView } from './Tools'
 import {
   addPart, deletePart, deleteStory, getStory, KINDS, logChange, listParts, listVersions, PART_KINDS, partText, reorder, savePart, saveStory, setArchived, STATUSES, words,
@@ -47,16 +48,16 @@ export function StoryPage({ id, partId, sceneId }: { id: string; partId?: string
   if (story === undefined) return <div className="wrap"><p className="muted">Opening…</p></div>
   if (!story) return <div className="wrap"><p>This story isn't in your library.</p><a href="#/stories">Back to the library</a></div>
   const cur = parts.find(p => p.id === partId)
-  const special = partId && ['_plan', '_issues', '_fix', '_history', '_characters', '_continuity', '_timeline'].includes(partId) ? partId : undefined
+  const special = partId && ['_plan', '_issues', '_fix', '_history', '_characters', '_world', '_continuity', '_timeline'].includes(partId) ? partId : undefined
   return (
     <div className="story-page">
       <nav className="crumbs">
-        <button className="btn sidetoggle" title={hideList ? 'Show the chapter list' : 'Hide the chapter list'} aria-label={hideList ? 'Show the chapter list' : 'Hide the chapter list'} onClick={() => { const v = !hideList; setHideList(v); try { localStorage.setItem('sd-hide-list', v ? '1' : '') } catch { /* private mode */ } }}>{hideList ? '›' : '‹'}</button><a href="#/stories">My stories</a> <span>›</span> <a href={link(id)} lang={isTamil(story.title) ? 'ta' : undefined}>{story.title}</a>{cur && <> <span>›</span> <span>{cur.title}</span></>}{special && <> <span>›</span> <span>{special === '_plan' ? 'Story plan' : special === '_history' ? 'History' : special === '_characters' ? 'Characters' : special === '_continuity' ? 'Continuity' : special === '_timeline' ? 'Timeline' : special === '_fix' ? 'Fix issues' : 'Issues and to-do'}</span></>}
+        <button className="btn sidetoggle" title={hideList ? 'Show the chapter list' : 'Hide the chapter list'} aria-label={hideList ? 'Show the chapter list' : 'Hide the chapter list'} onClick={() => { const v = !hideList; setHideList(v); try { localStorage.setItem('sd-hide-list', v ? '1' : '') } catch { /* private mode */ } }}>{hideList ? '›' : '‹'}</button><a href="#/stories">My stories</a> <span>›</span> <a href={link(id)} lang={isTamil(story.title) ? 'ta' : undefined}>{story.title}</a>{cur && <> <span>›</span> <span>{cur.title}</span></>}{special && <> <span>›</span> <span>{special === '_plan' ? 'Story plan' : special === '_history' ? 'History' : special === '_characters' ? 'Characters' : special === '_world' ? 'World' : special === '_continuity' ? 'Continuity' : special === '_timeline' ? 'Timeline' : special === '_fix' ? 'Fix issues' : 'Issues and to-do'}</span></>}
         <span className="grow" />{!ai && <button className="btn sm aibtn" onClick={() => toggleAi(true)}>✦ Story Assistant</button>}</nav>
       <div className={`split ${hideList ? 'nolist' : ''}`}>
         <PartList story={story} parts={parts} cur={cur} special={special} sceneId={sceneId} onChange={load} />
         <section className="pane">
-          {special === '_plan' ? <PlanView story={story} parts={parts} /> : special === '_issues' || special === '_fix' ? <IssuesView key={special} story={story} parts={parts} fix={special === '_fix'} /> : special === '_history' ? <HistoryView story={story} parts={parts} /> : special === '_characters' ? <CharactersPage key={story.id} storyId={story.id} embedded /> : special === '_continuity' ? <ContinuityView story={story} parts={parts} /> : special === '_timeline' ? <TimelineView story={story} parts={parts} /> : cur
+          {special === '_plan' ? <PlanView story={story} parts={parts} /> : special === '_issues' || special === '_fix' ? <IssuesView key={special} story={story} parts={parts} fix={special === '_fix'} /> : special === '_history' ? <HistoryView story={story} parts={parts} /> : special === '_characters' ? <CharactersPage key={story.id} storyId={story.id} embedded /> : special === '_world' ? <WorldsPage key={story.id} storyId={story.id} embedded /> : special === '_continuity' ? <ContinuityView story={story} parts={parts} /> : special === '_timeline' ? <TimelineView story={story} parts={parts} /> : cur
             ? cur.kind === 'chapter'
               ? <ChapterView key={cur.id + ':' + cur.updatedAt} story={story} part={cur} sceneId={sceneId} onSaved={load} />
               : <PartView key={cur.id} story={story} part={cur} onSaved={load} />
@@ -122,6 +123,7 @@ function PartList({ story, parts, cur, special, sceneId, onChange }: { story: St
         <a className={`part-link ${special === '_issues' || special === '_fix' ? 'on' : ''}`} href={link(story.id, '_issues')} onClick={e => { guard(e); setOpen(false) }}>Issues and to-do</a>
         <a className={`part-link ${special === '_history' ? 'on' : ''}`} href={link(story.id, '_history')} onClick={e => { guard(e); setOpen(false) }}>History</a>
         <a className={`part-link ${special === '_characters' ? 'on' : ''}`} href={link(story.id, '_characters')} onClick={e => { guard(e); setOpen(false) }}>Characters</a>
+        <a className={`part-link ${special === '_world' ? 'on' : ''}`} href={link(story.id, '_world')} onClick={e => { guard(e); setOpen(false) }}>World</a>
         <a className={`part-link ${special === '_continuity' ? 'on' : ''}`} href={link(story.id, '_continuity')} onClick={e => { guard(e); setOpen(false) }}>Continuity</a>
         <a className={`part-link ${special === '_timeline' ? 'on' : ''}`} href={link(story.id, '_timeline')} onClick={e => { guard(e); setOpen(false) }}>Timeline</a>
         <div className="group">

@@ -1,6 +1,13 @@
 // What changed in Story Desk, newest first. Add an entry with each release; the footer shows the top version.
 export interface Release { version: string; date: string; title: string; items: string[] }
 export const RELEASES: Release[] = [
+  { version: '1.29', date: '2027-01-01', title: 'Worlds and life stories, moved from AI Director Studio', items: [
+    'Worlds: a new page (and a World page in each story) for places, peoples and cultures, groups and families, beliefs and curses, science, events, timelines, maps, pictures and lore sheets, with the characters who live there.',
+    'Each character has a Life story: hometown, family and siblings, school, college, life now, appearance (with hair, height and clothes over the years) and a line in their own words. All of it is optional.',
+    'Import from AI Director Studio on the Characters and Worlds pages brings over what the studio\'s Export saves. A character or world with the same name is only filled in where it is empty.',
+    'World notes above the chapter editor show the story\'s world rules and places. The Story Assistant now knows the life stories and the world too.',
+    'Each chapter has a Film file download and, on the web version, Send to video studio.',
+  ] },
   { version: '1.28', date: '2026-12-20', title: 'Fix issues, clear a draft, start from a skeleton', items: [
     'Story options on each story\'s Overview: Fix issues, Clear draft and timeline, and Reset to empty chapter skeleton.',
     'Fix issues goes through the open issues one at a time. Fix with Claude puts each one in the Story Assistant, which offers the fix as cards to Apply; then Mark fixed moves you on. Every open issue also has Fix with Claude.',

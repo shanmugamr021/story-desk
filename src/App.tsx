@@ -6,6 +6,7 @@ import { signIn, signOutNow, watchUser } from './data'
 import { Library } from './Library'
 import { StoryPage } from './StoryPage'
 import { BooksPage, CharactersPage } from './Extras'
+import { WorldsPage } from './WorldsPage'
 import { claudeLinked, onLinkChange, openedByTranslator } from './claudeLink'
 import { RELEASES, VERSION } from './changelog'
 import { InboxPage } from './Inbox'
@@ -25,7 +26,8 @@ function useRoute() {
   const m = h.match(/^#\/s\/([^/]+)(?:\/([^/]+))?(?:\/([^/]+))?/)
   const d = (x?: string) => x ? decodeURIComponent(x) : undefined
   const c = h.match(/^#\/characters(?:\/([^/]+))?/)
-  return m ? { story: d(m[1]), part: d(m[2]), scene: d(m[3]), chars: false, books: false, news: false, inbox: false, lib: false, play: false, contests: false, reviews: false, exp: undefined as string | undefined, book: undefined as string | undefined } : { story: d(c?.[1]), part: undefined, scene: undefined, chars: !!c, books: h.startsWith('#/books'), news: h.startsWith('#/whats-new'), inbox: h.startsWith('#/inbox'), lib: h.startsWith('#/stories'), play: h.startsWith('#/play'), contests: h.startsWith('#/contests'), reviews: h.startsWith('#/reviews'), exp: h.startsWith('#/export') ? (d(h.match(/^#\/export\/([^/]+)/)?.[1]) ?? '') : undefined, book: d(h.match(/^#\/book\/([^/]+)/)?.[1]) }
+  const w = h.match(/^#\/worlds(?:\/([^/]+))?/)
+  return m ? { story: d(m[1]), part: d(m[2]), scene: d(m[3]), chars: false, worlds: false, books: false, news: false, inbox: false, lib: false, play: false, contests: false, reviews: false, exp: undefined as string | undefined, book: undefined as string | undefined } : { story: d(c?.[1] ?? w?.[1]), part: undefined, scene: undefined, chars: !!c, worlds: !!w, books: h.startsWith('#/books'), news: h.startsWith('#/whats-new'), inbox: h.startsWith('#/inbox'), lib: h.startsWith('#/stories'), play: h.startsWith('#/play'), contests: h.startsWith('#/contests'), reviews: h.startsWith('#/reviews'), exp: h.startsWith('#/export') ? (d(h.match(/^#\/export\/([^/]+)/)?.[1]) ?? '') : undefined, book: d(h.match(/^#\/book\/([^/]+)/)?.[1]) }
 }
 export const go = (story?: string, part?: string) => { location.hash = story ? `#/s/${encodeURIComponent(story)}${part ? '/' + encodeURIComponent(part) : ''}` : '#/stories' }
 
@@ -57,17 +59,18 @@ export function App() {
   return (
     <Shell user={user}>
       {inNote && <p className="note slim innote">{inNote} <button className="link" onClick={() => setInNote('')}>Hide</button></p>}
-      {r.book ? <BookPage projectId={r.book} /> : r.exp !== undefined ? <ExportPage projectId={r.exp || undefined} /> : r.contests ? <ContestsPage /> : r.reviews ? <ReviewsPage /> : r.play ? <PlayPage /> : r.inbox ? <InboxPage /> : r.news ? <WhatsNew /> : r.books ? <BooksPage /> : r.chars ? <CharactersPage key={r.story ?? ''} storyId={r.story} /> : r.story ? <StoryPage id={r.story} partId={r.part} sceneId={r.scene} /> : r.lib ? <Library /> : <Home />}
+      {r.book ? <BookPage projectId={r.book} /> : r.exp !== undefined ? <ExportPage projectId={r.exp || undefined} /> : r.contests ? <ContestsPage /> : r.reviews ? <ReviewsPage /> : r.play ? <PlayPage /> : r.inbox ? <InboxPage /> : r.news ? <WhatsNew /> : r.books ? <BooksPage /> : r.chars ? <CharactersPage key={r.story ?? ''} storyId={r.story} /> : r.worlds ? <WorldsPage key={r.story ?? ''} storyId={r.story} /> : r.story ? <StoryPage id={r.story} partId={r.part} sceneId={r.scene} /> : r.lib ? <Library /> : <Home />}
     </Shell>
   )
 }
 
-const NAV: [string, string][] = [['#/', 'Home'], ['#/stories', 'My stories'], ['#/characters', 'Characters'], ['#/books', 'Books'], ['#/play', 'Story Play'], ['#/contests', 'Contests']]
+const NAV: [string, string][] = [['#/', 'Home'], ['#/stories', 'My stories'], ['#/characters', 'Characters'], ['#/worlds', 'Worlds'], ['#/books', 'Books'], ['#/play', 'Story Play'], ['#/contests', 'Contests']]
 /** Which top link the current page belongs to, so it shows as the active tab. Story pages count as My stories. */
 function navOf(h: string): string {
   const p = h.replace(/^#/, '') || '/'
   if (p === '/' || p === '') return '#/'
   if (p.startsWith('/characters')) return '#/characters'
+  if (p.startsWith('/worlds')) return '#/worlds'
   if (p.startsWith('/books')) return '#/books'
   if (p.startsWith('/play')) return '#/play'
   if (p.startsWith('/contests') || p.startsWith('/reviews')) return '#/contests'

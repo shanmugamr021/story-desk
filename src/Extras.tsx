@@ -19,6 +19,8 @@ import {
   getCheck, saveCheck, getCatchUp, saveCatchUp, CATCHUP_ASK, type CatchUp, listPlanVersions, type Fix, type PlanVersion, type CheckItem, type StoryCheck,
   type Character, type Issue, type Plan, listImages, type Img,
 } from './studio'
+import { CharacterBibleForm, CharacterBibleView } from './BibleForms'
+import { StudioImportButton } from './StudioImportButton'
 
 const enc = encodeURIComponent
 
@@ -422,6 +424,7 @@ export function CharactersPage({ storyId, embedded }: { storyId?: string; embedd
           <div className="row tight">
             <select value={only} onChange={e => setOnly(e.target.value)} aria-label="Story"><option value="">All stories</option>{stories.map(s => <option key={s.id} value={s.id}>{s.title}</option>)}</select>
             <button className="btn primary sm" onClick={() => setEdit({ ...BLANK, storyIds: only ? [only] : [] })}>+ Add a character</button>
+            <StudioImportButton storyId={only || undefined} onDone={load} />
           </div>
         </>}
       {myClash.length > 0 && (
@@ -442,6 +445,8 @@ export function CharactersPage({ storyId, embedded }: { storyId?: string; embedd
           <label>Voice (how they speak)<input value={edit.voice ?? ''} onChange={e => setEdit({ ...edit, voice: e.target.value })} /></label>
           <label>Notes<textarea rows={2} value={edit.notes ?? ''} onChange={e => setEdit({ ...edit, notes: e.target.value })} /></label>
           <label>Image prompt<textarea rows={3} value={edit.artPrompt ?? ''} onChange={e => setEdit({ ...edit, artPrompt: e.target.value })} /></label>
+          <label>Born<input value={edit.born ?? ''} onChange={e => setEdit({ ...edit, born: e.target.value })} placeholder="Date, year or season" /></label>
+          <CharacterBibleForm bible={edit.bible ?? {}} onChange={bible => setEdit({ ...edit, bible })} />
           <fieldset className="storypick"><legend>Stories</legend>
             {stories.map(s => <label key={s.id} className="check"><input type="checkbox" checked={edit.storyIds.includes(s.id)} onChange={e => setEdit({ ...edit, storyIds: e.target.checked ? [...edit.storyIds, s.id] : edit.storyIds.filter(x => x !== s.id) })} /> {s.title}</label>)}
           </fieldset>
@@ -466,6 +471,8 @@ export function CharactersPage({ storyId, embedded }: { storyId?: string; embedd
                     {c.traits && <p className="small"><b>Nature:</b> {c.traits}</p>}
                     {c.voice && <p className="small"><b>Voice:</b> {c.voice}</p>}
                     {c.notes && <p className="small muted" lang={isTamil(c.notes) ? 'ta' : undefined}>{c.notes}</p>}
+                    {c.born && <p className="tiny muted">Born {c.born}</p>}
+                    <CharacterBibleView bible={c.bible} />
                     {c.artPrompt && <details className="small"><summary>Image prompt</summary><p className="pre tiny">{c.artPrompt}</p><button className="link tiny" onClick={() => navigator.clipboard.writeText(c.artPrompt!).catch(() => {})}>Copy prompt</button></details>}
                     {c.storyIds.length > 1 && <p className="tiny muted">Also in {c.storyIds.filter(x => x !== sid).map(title).join(', ')}</p>}
                     <div className="row tight"><button className="btn sm" onClick={() => setEdit({ ...c })}>Edit</button><button className="btn ghost sm" onClick={() => setArt(c)}>🖼 {pic ? 'Images' : 'Image and prompt'}</button></div>

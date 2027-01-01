@@ -3,7 +3,7 @@
 import { collection, getDocs, rawWrite, getFirestore } from './firestore'
 import { cap } from './runtime'
 
-export const TOP = ['books', 'bookVersions', 'characters', 'images', 'todos', 'plays', 'inbox', 'projects', 'contests', 'reviews', 'settings', 'home']
+export const TOP = ['books', 'bookVersions', 'characters', 'worlds', 'images', 'todos', 'plays', 'inbox', 'projects', 'contests', 'reviews', 'settings', 'home']
 export const SUB = ['parts', 'history', 'chat', 'issues', 'planVersions', 'art', 'meta']
 type D = { id: string; data: any; versions?: D[] }
 export interface FullBackup { format: 'story-desk-full-backup-1'; exportedAt: number; top: Record<string, D[]>; stories: (D & { sub: Record<string, D[]> })[] }
