@@ -7,6 +7,7 @@ import { Library } from './Library'
 import { StoryPage } from './StoryPage'
 import { BooksPage, CharactersPage } from './Extras'
 import { WorldsPage } from './WorldsPage'
+import { MoveDataPage } from './move/MoveDataPage'
 import { claudeLinked, onLinkChange, openedByTranslator } from './claudeLink'
 import { RELEASES, VERSION } from './changelog'
 import { InboxPage } from './Inbox'
@@ -27,6 +28,7 @@ function useRoute() {
   const d = (x?: string) => x ? decodeURIComponent(x) : undefined
   const c = h.match(/^#\/characters(?:\/([^/]+))?/)
   const w = h.match(/^#\/worlds(?:\/([^/]+))?/)
+  if (h.startsWith('#/move-data')) return { story: undefined, part: undefined, scene: undefined, chars: false, worlds: false, books: false, news: false, inbox: false, lib: false, play: false, contests: false, reviews: false, exp: undefined as string | undefined, book: undefined as string | undefined, move: true }
   return m ? { story: d(m[1]), part: d(m[2]), scene: d(m[3]), chars: false, worlds: false, books: false, news: false, inbox: false, lib: false, play: false, contests: false, reviews: false, exp: undefined as string | undefined, book: undefined as string | undefined } : { story: d(c?.[1] ?? w?.[1]), part: undefined, scene: undefined, chars: !!c, worlds: !!w, books: h.startsWith('#/books'), news: h.startsWith('#/whats-new'), inbox: h.startsWith('#/inbox'), lib: h.startsWith('#/stories'), play: h.startsWith('#/play'), contests: h.startsWith('#/contests'), reviews: h.startsWith('#/reviews'), exp: h.startsWith('#/export') ? (d(h.match(/^#\/export\/([^/]+)/)?.[1]) ?? '') : undefined, book: d(h.match(/^#\/book\/([^/]+)/)?.[1]) }
 }
 export const go = (story?: string, part?: string) => { location.hash = story ? `#/s/${encodeURIComponent(story)}${part ? '/' + encodeURIComponent(part) : ''}` : '#/stories' }
@@ -59,7 +61,7 @@ export function App() {
   return (
     <Shell user={user}>
       {inNote && <p className="note slim innote">{inNote} <button className="link" onClick={() => setInNote('')}>Hide</button></p>}
-      {r.book ? <BookPage projectId={r.book} /> : r.exp !== undefined ? <ExportPage projectId={r.exp || undefined} /> : r.contests ? <ContestsPage /> : r.reviews ? <ReviewsPage /> : r.play ? <PlayPage /> : r.inbox ? <InboxPage /> : r.news ? <WhatsNew /> : r.books ? <BooksPage /> : r.chars ? <CharactersPage key={r.story ?? ''} storyId={r.story} /> : r.worlds ? <WorldsPage key={r.story ?? ''} storyId={r.story} /> : r.story ? <StoryPage id={r.story} partId={r.part} sceneId={r.scene} /> : r.lib ? <Library /> : <Home />}
+      {'move' in r && r.move ? <MoveDataPage /> : r.book ? <BookPage projectId={r.book} /> : r.exp !== undefined ? <ExportPage projectId={r.exp || undefined} /> : r.contests ? <ContestsPage /> : r.reviews ? <ReviewsPage /> : r.play ? <PlayPage /> : r.inbox ? <InboxPage /> : r.news ? <WhatsNew /> : r.books ? <BooksPage /> : r.chars ? <CharactersPage key={r.story ?? ''} storyId={r.story} /> : r.worlds ? <WorldsPage key={r.story ?? ''} storyId={r.story} /> : r.story ? <StoryPage id={r.story} partId={r.part} sceneId={r.scene} /> : r.lib ? <Library /> : <Home />}
     </Shell>
   )
 }
@@ -100,6 +102,7 @@ function Shell({ user, children }: { user?: User; children: React.ReactNode }) {
           <ThemeToggle />
           {user && import.meta.env.MODE !== 'claude' && <Menu cls="avatar" title={`Signed in as ${user.displayName ?? user.email ?? 'you'}`} face={<span aria-hidden>{[...(user.displayName ?? user.email ?? '?')][0].toUpperCase()}</span>}>
             <span className="menu-label">{user.displayName ?? user.email}</span>
+            {import.meta.env.VITE_STORY_API && <a href="#/move-data">Move to the shared database</a>}
             <button onClick={() => signOutNow()}>Sign out</button>
           </Menu>}
         </span>

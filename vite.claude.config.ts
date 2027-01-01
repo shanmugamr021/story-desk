@@ -9,6 +9,7 @@ export default defineConfig({
   base: './',
   resolve: { alias: [
     { find: /^firebase\/firestore$/, replacement: here('./src/claude/firestore.ts') },
+    { find: /^firebase-real\/firestore$/, replacement: here('./src/claude/firestore.ts') },
     { find: /^firebase\/auth$/, replacement: here('./src/claude/auth.ts') },
     { find: /^firebase\/app$/, replacement: here('./src/claude/app.ts') },
   ] },

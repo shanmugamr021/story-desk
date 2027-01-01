@@ -25,6 +25,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+        env:
+          # Set the repository variable STORY_API_URL (the studio API's address) to keep data in the shared database.
+          # Left unset, the website keeps using Firestore.
+          VITE_STORY_API: ${{ vars.STORY_API_URL }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
