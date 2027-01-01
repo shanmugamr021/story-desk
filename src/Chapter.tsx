@@ -11,7 +11,7 @@ import { ArtPanel } from './Art'
 import { listCharacters, listImages, type Img } from './studio'
 import { claudeLinked, openedByTranslator, translateViaClaude } from './claudeLink'
 import { diff, download, fmtTime, safeName } from './util'
-import { filmFile } from './film'
+import { describeSend, filmFile, saveStudioSettings, sendToStudio, studioSettings } from './film'
 import { ListenPlayer } from './Tools'
 
 type Tab = 'write' | 'read' | 'versions'
@@ -54,6 +54,7 @@ export function ChapterView({ story, part, sceneId, onSaved }: { story: Story; p
   useEffect(() => { document.body.classList.toggle('sd-focus', focus); return () => document.body.classList.remove('sd-focus') }, [focus])
   const [saving, setSaving] = useState(false)
   const [err, setErr] = useState('')
+  const [sendNote, setSendNote] = useState('')
   const base = useMemo(() => JSON.stringify(scenesOf(saved)), [saved])
   const dirty = title !== saved.title || JSON.stringify(scenes) !== base || !saved.scenes?.length || base !== JSON.stringify(saved.scenes)
   // Only your own edits hold you on the page; the automatic line joining alone doesn't.
@@ -159,6 +160,21 @@ export function ChapterView({ story, part, sceneId, onSaved }: { story: Story; p
       download(safeName(`${story.title} - ${title}`) + '.film.json', JSON.stringify(file, null, 2), 'application/json')
     } catch (e) { setErr(e instanceof Error ? e.message : 'Could not make the film file.') }
   }
+  /** Sends this chapter to the video studio; the first time, asks for its address and send key (kept on this device). */
+  const sendFilm = async (l: Lang, setup = false) => {
+    let { url, key } = studioSettings()
+    if (setup || !url || !key) {
+      const u = prompt('Video studio address (for example http://localhost:4000)', url || 'http://localhost:4000'); if (!u) return
+      const k = prompt('Send key (STORY_DESK_SEND_TOKEN in the studio)', key); if (!k) return
+      saveStudioSettings(u, k); ({ url, key } = studioSettings())
+      if (setup) { setSendNote('Video studio settings saved on this device.'); return }
+    }
+    setSendNote('Sending…'); setErr('')
+    try {
+      const cast = await listCharacters().catch(() => [])
+      setSendNote(describeSend(await sendToStudio(filmFile(story, { id: part.id, title }, scenes, cast, l))))
+    } catch (e) { setSendNote(''); setErr(e instanceof Error ? e.message : 'Could not send.') }
+  }
   const words = scenesWords(scenes)
   const showEn = lang !== 'ta', showTa = lang !== 'en'
 
@@ -173,6 +189,7 @@ export function ChapterView({ story, part, sceneId, onSaved }: { story: Story; p
         </div>
       </div>
       {err && <p className="error">{err}</p>}
+      {sendNote && <p className="note slim" role="status">{sendNote} <button className="link" onClick={() => setSendNote('')}>Hide</button></p>}
 
       {tab === 'write' && (
         <div className={`writer2 cols-${lang}`}>
@@ -249,7 +266,7 @@ export function ChapterView({ story, part, sceneId, onSaved }: { story: Story; p
         <article className={`reader ${lang === 'ta' ? 'ta' : ''}`}>
           <h1 lang={isTamilPara(title) ? 'ta' : undefined}>{title}</h1>
           {picFor()[0] && <Illustration img={picFor()[0]} onOpen={() => setZoom(picFor()[0])} />}
-          <p className="meta">{words.toLocaleString()} words · <button className="link" onClick={() => exp('doc', lang)}>Word file</button> · <button className="link" onClick={() => exp('txt', lang)}>Text file</button> · <button className="link" title="For the Film planner page" onClick={() => void expFilm(lang)}>Film file</button> · <button className="link" aria-pressed={listen} onClick={() => showListen(!listen)}>🔊 Listen</button></p>
+          <p className="meta">{words.toLocaleString()} words · <button className="link" onClick={() => exp('doc', lang)}>Word file</button> · <button className="link" onClick={() => exp('txt', lang)}>Text file</button> · <button className="link" title="For the Film planner page" onClick={() => void expFilm(lang)}>Film file</button> · {import.meta.env.MODE !== 'claude' && <><button className="link" title="Send this chapter to the video studio (sending again updates it)" onClick={() => void sendFilm(lang)}>Send to video studio</button> <button className="link" title="Change the video studio address or send key" aria-label="Video studio settings" onClick={() => void sendFilm(lang, true)}>⚙</button> · </>}<button className="link" aria-pressed={listen} onClick={() => showListen(!listen)}>🔊 Listen</button></p>
           {listen && <ListenPlayer paras={hearParas} lang={hear} onLang={l => { setHear(l); localStorage.setItem('sd-hear', l) }} onAt={onAt} onClose={() => showListen(false)} />}
           {scenes.map(s => (
             <section key={s.id} id={'scene-' + s.id}>
