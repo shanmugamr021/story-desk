@@ -3,7 +3,7 @@
 // Translation goes through Claude: rows are copied to the clipboard for the translator page, and its answer is pasted back.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { go } from './App'
-import { listVersions, partText, savePart, setArchived, type Part, type Story, type Version } from './data'
+import { auth, listVersions, partText, savePart, setArchived, type Part, type Story, type Version } from './data'
 import { msg } from './Library'
 import { emptyRow, emptyScene, isTamilPara, rid, ROW_TYPES, rowWords, sceneWords, scenesText, scenesWords, textToScenes, unwrap, type Row, type RowType, type Scene } from './scenes'
 import { translatorUrl } from './config'
@@ -167,16 +167,16 @@ export function ChapterView({ story, part, sceneId, onSaved }: { story: Story; p
   /** Sends this chapter to the video studio; the first time, asks for its address and send key (kept on this device). */
   const sendFilm = async (l: Lang, setup = false) => {
     let { url, key } = studioSettings()
-    if (setup || !url || !key) {
+    if (setup || !url) {
       const u = prompt('Video studio address (for example http://localhost:4000)', url || 'http://localhost:4000'); if (!u) return
-      const k = prompt('Send key (STORY_DESK_SEND_TOKEN in the studio)', key); if (!k) return
+      const k = prompt('Send key (leave empty to use your Google sign-in)', key); if (k === null) return
       saveStudioSettings(u, k); ({ url, key } = studioSettings())
       if (setup) { setSendNote('Video studio settings saved on this device.'); return }
     }
     setSendNote('Sending…'); setErr('')
     try {
       const cast = await listCharacters().catch(() => [])
-      setSendNote(describeSend(await sendToStudio(filmFile(story, { id: part.id, title }, scenes, cast, l))))
+      setSendNote(describeSend(await sendToStudio(filmFile(story, { id: part.id, title }, scenes, cast, l), fetch, async () => (await auth?.currentUser?.getIdToken()) ?? null)))
     } catch (e) { setSendNote(''); setErr(e instanceof Error ? e.message : 'Could not send.') }
   }
   const words = scenesWords(scenes)

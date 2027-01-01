@@ -48,9 +48,13 @@ export function saveStudioSettings(url: string, key: string) {
   localStorage.setItem(URL_KEY, url.trim().replace(/\/$/, '')); localStorage.setItem(SECRET_KEY, key.trim())
 }
 export interface SendResult { projectId: string; newProject: boolean; newChapter: boolean; scenes: { added: number; updated: number; unchanged: number; keptExtra: number }; charactersAdded: string[] }
-export async function sendToStudio(file: FilmFile, fetchImpl: typeof fetch = fetch): Promise<SendResult> {
-  const { url, key } = studioSettings()
-  if (!url || !key) throw new Error('Set the video studio address and send key first.')
+/** Sends with the send key if one is saved here, otherwise with your Google sign-in (the studio allows your account). */
+export async function sendToStudio(file: FilmFile, fetchImpl: typeof fetch = fetch, signInToken?: () => Promise<string | null>): Promise<SendResult> {
+  const { url } = studioSettings()
+  let { key } = studioSettings()
+  if (!url) throw new Error('Set the video studio address first.')
+  if (!key && signInToken) key = (await signInToken()) ?? ''
+  if (!key) throw new Error('Sign in to Story Desk with Google, or save a send key for the video studio.')
   let res: Response
   try {
     res = await fetchImpl(`${url}/import/story-desk`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` }, body: JSON.stringify(file) })
